@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Sudoku</title>
+<meta name="claude:search" content="Un sudoku tranquilo y sin anuncios con tableros generados al azar en cinco niveles de dificultad. Se juega tocando celdas y números, con notas a lápiz que se limpian solas, borrador, deshacer y pistas que explican la jugada. Estilo cálido de papel con modo oscuro.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f6efe3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#22201d" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6efe3; --bg2:#efe6d5; --card:#fbf7ee; --sep:#d6c8ae; --line:#e4d9c3; --cell:#fbf6ea;
+  --ink:#3b3229; --ink-soft:#85766a; --given:#3b3229; --user:#4a7c78;
+  --sage:#7d9a7a; --terra:#c47a5a; --amber:#d9a35f; --blue:#6b8fb0; --err:#c0564b;
+  --sel:rgba(125,154,122,.42); --peer:rgba(125,154,122,.14); --same:rgba(196,122,90,.22);
+  --err-bg:rgba(192,86,75,.13); --hr:rgba(217,163,95,.20); --ha:rgba(107,143,176,.30); --hb:rgba(217,163,95,.36);
+  --shadow:0 8px 24px rgba(90,65,30,.13); --shadow-s:0 2px 6px rgba(90,65,30,.10);
+  --backdrop:rgba(59,50,41,.38); --btn-on:#7d9a7a; --btn-on-ink:#fbf7ee;
+  color-scheme:light;
+}
+:root[data-theme=dark]:not(.t-light), :root.t-dark{
+  --bg:#22201d; --bg2:#2a2724; --card:#2e2b27; --sep:#3d3832; --line:#38342e; --cell:#2c2925;
+  --ink:#efe6d8; --ink-soft:#a39684; --given:#f1e8da; --user:#8fc0b6;
+  --sage:#8fae8b; --terra:#d38b6b; --amber:#d9a35f; --blue:#7fa3c4; --err:#d9776b;
+  --sel:rgba(217,163,95,.34); --peer:rgba(217,163,95,.10); --same:rgba(143,174,139,.24);
+  --err-bg:rgba(217,119,107,.16); --hr:rgba(217,163,95,.17); --ha:rgba(127,163,196,.32); --hb:rgba(217,163,95,.34);
+  --shadow:0 8px 24px rgba(0,0,0,.35); --shadow-s:0 2px 6px rgba(0,0,0,.3);
+  --backdrop:rgba(10,9,8,.55); --btn-on:#d9a35f; --btn-on-ink:#2a2118;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme=light]):not(.t-light):not(.t-dark){
+    --bg:#22201d; --bg2:#2a2724; --card:#2e2b27; --sep:#3d3832; --line:#38342e; --cell:#2c2925;
+    --ink:#efe6d8; --ink-soft:#a39684; --given:#f1e8da; --user:#8fc0b6;
+    --sage:#8fae8b; --terra:#d38b6b; --amber:#d9a35f; --blue:#7fa3c4; --err:#d9776b;
+    --sel:rgba(217,163,95,.34); --peer:rgba(217,163,95,.10); --same:rgba(143,174,139,.24);
+    --err-bg:rgba(217,119,107,.16); --hr:rgba(217,163,95,.17); --ha:rgba(127,163,196,.32); --hb:rgba(217,163,95,.34);
+    --shadow:0 8px 24px rgba(0,0,0,.35); --shadow-s:0 2px 6px rgba(0,0,0,.3);
+    --backdrop:rgba(10,9,8,.55); --btn-on:#d9a35f; --btn-on-ink:#2a2118;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);transition:background-color .4s,color .4s}
+body{
+  font-family:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  min-height:100vh;min-height:100dvh;overscroll-behavior:none;
+  padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  display:flex;justify-content:center;
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+#app{width:100%;max-width:480px;display:flex;flex-direction:column;align-items:center;gap:12px;--bs:max(260px,min(94vw,480px,calc(100vh - 290px)));}
+@supports (height:100dvh){#app{--bs:max(260px,min(94vw,480px,calc(100dvh - 290px)))}}
+header{width:var(--bs);display:flex;align-items:center;justify-content:space-between;padding:2px 2px 0}
+.ttl{display:flex;align-items:baseline;gap:10px}
+h1{margin:0;font-size:22px;font-weight:800;letter-spacing:.2px}
+.lvl{font-size:14px;font-weight:700;color:var(--ink-soft);background:var(--bg2);padding:2px 10px;border-radius:999px}
+.hbtns{display:flex;gap:6px}
+.ib{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--ink-soft);transition:background-color .25s,color .25s}
+.ib:hover,.ib:active{background:var(--bg2);color:var(--ink)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+#boardWrap{position:relative;width:var(--bs);height:var(--bs)}
+#board{
+  width:var(--bs);height:var(--bs);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));
+  gap:3px;padding:3px;background:var(--sep);border-radius:16px;box-shadow:var(--shadow);
+  user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-touch-callout:none;transition:opacity .4s,filter .4s;
+}
+#board.dim{opacity:.35;filter:blur(1.5px)}
+.box{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-radius:9px;overflow:hidden;transition:background-color .4s}
+.cell{position:relative;background:var(--cell);display:grid;place-items:center;min-width:0;min-height:0;cursor:pointer;transition:background-color .4s}
+.cell::before,.cell::after{content:'';position:absolute;inset:0;pointer-events:none;transition:background-color .28s,box-shadow .28s}
+.cell::before{background-color:transparent}
+.cell.peer::before{background-color:var(--peer)}
+.cell.same::before{background-color:var(--same)}
+.cell.sel::before{background-color:var(--sel);box-shadow:inset 0 0 0 2px var(--sage)}
+.cell.err::before{background-color:var(--err-bg)}
+.cell.err.sel::before{box-shadow:inset 0 0 0 2px var(--err)}
+.cell.hr::after{background-color:var(--hr)}
+.cell.hrel::after{box-shadow:inset 0 0 0 2px var(--ink-soft);opacity:.9}
+.cell.ha::after{background-color:var(--ha)}
+.cell.hb::after{background-color:var(--hb)}
+.cell.hk::after{box-shadow:inset 0 0 0 2.5px var(--sage)}
+.cell.ht::after{background-color:rgba(196,122,90,.24);box-shadow:inset 0 0 0 2px var(--terra)}
+.cell.hp::after{background-color:rgba(125,154,122,.30);box-shadow:inset 0 0 0 2.5px var(--sage)}
+.cell.hw::after{background-color:var(--err-bg);box-shadow:inset 0 0 0 2.5px var(--err)}
+.v{position:relative;z-index:1;font-size:calc(var(--bs)/9*.6);line-height:1;font-weight:600;color:var(--user);font-variant-numeric:lining-nums}
+.cell.g .v{color:var(--given);font-weight:800}
+.cell.err .v{color:var(--err)}
+.cell.pop .v{animation:pop .32s ease-out}
+@keyframes pop{0%{transform:scale(.7);opacity:.2}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+.gv{position:absolute;z-index:1;font-size:calc(var(--bs)/9*.6);font-weight:700;color:var(--sage);opacity:.85;line-height:1;pointer-events:none}
+.notes{position:absolute;inset:2px;z-index:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:calc(var(--bs)/9*.27);line-height:1;font-weight:600;color:var(--ink-soft);pointer-events:none}
+.cell.hasv .notes{display:none}
+.notes i{font-style:normal;display:grid;place-items:center;opacity:0;transition:opacity .38s ease,color .3s}
+.notes i.on{opacity:1}
+.notes i.cf{color:var(--err);font-weight:800;text-decoration:line-through;text-decoration-thickness:1.5px}
+.notes i.hl{color:var(--terra);font-weight:800}
+.notes i.k{opacity:1;color:var(--sage);font-weight:800}
+.notes i.a{opacity:1;color:var(--blue);font-weight:800}
+.notes i.b{opacity:1;color:#b8802f;font-weight:800}
+:root[data-theme=dark]:not(.t-light) .notes i.b,:root.t-dark .notes i.b{color:var(--amber)}
+.notes i.e{opacity:1;color:var(--terra);font-weight:800;text-decoration:line-through;text-decoration-thickness:1.5px}
+.cell.wave{animation:wave 1s ease both;animation-delay:var(--d,0ms)}
+@keyframes wave{0%{background-color:var(--cell)}35%{background-color:rgba(125,154,122,.55);transform:scale(1.07)}100%{background-color:var(--cell);transform:scale(1)}}
+
+.prep{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;border-radius:16px;color:var(--ink);font-weight:700;font-size:18px}
+.prep.on{display:flex;animation:fadein .6s ease both}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.dots{display:flex;gap:8px}
+.dots b{width:10px;height:10px;border-radius:50%;background:var(--sage);animation:breathe 1.5s ease-in-out infinite}
+.dots b:nth-child(2){animation-delay:.2s;background:var(--amber)}.dots b:nth-child(3){animation-delay:.4s;background:var(--terra)}
+@keyframes breathe{0%,100%{transform:scale(.6);opacity:.4}50%{transform:scale(1.1);opacity:1}}
+.linkbtn{font-size:14px;font-weight:700;color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px;padding:6px 10px}
+
+#lower{width:var(--bs);display:flex;flex-direction:column;gap:10px}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tool{height:56px;border-radius:14px;background:var(--card);box-shadow:var(--shadow-s);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:700;color:var(--ink);transition:background-color .25s,color .25s,opacity .25s,transform .15s}
+.tool svg.i{width:20px;height:20px}
+.tool:active{transform:scale(.97)}
+.tool[aria-pressed=true]{background:var(--btn-on);color:var(--btn-on-ink)}
+.tool:disabled{opacity:.4;cursor:default}
+.pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+.pad button{height:56px;border-radius:13px;background:var(--card);box-shadow:var(--shadow-s);font-size:24px;font-weight:700;color:var(--user);transition:background-color .25s,opacity .3s,transform .15s}
+.pad button:active{transform:scale(.95)}
+.pad.notesmode button{font-size:20px;color:var(--terra);outline:1.5px dashed var(--terra);outline-offset:-3px;font-weight:600}
+.pad button.done{opacity:.28}
+.hint{background:var(--card);border-radius:18px;box-shadow:var(--shadow-s);padding:14px 16px 12px;display:flex;flex-direction:column;gap:8px;animation:fadein .35s ease both}
+.hbody{display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:min(36vh,270px);-webkit-overflow-scrolling:touch}
+.hint[hidden],#controls[hidden],.prep[hidden]{display:none}
+.hint .tech{font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--terra)}
+.hint p{margin:0;font-size:16px;line-height:1.45;white-space:pre-line}
+.hint small{font-size:12.5px;color:var(--ink-soft)}
+.hint .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:2px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 18px;border-radius:13px;font-weight:800;font-size:15px;background:var(--bg2);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);transition:background-color .25s,transform .15s}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--sage);color:#fff;box-shadow:none}
+:root[data-theme=dark]:not(.t-light) .btn.pri,:root.t-dark .btn.pri{background:var(--amber);color:#2a2118}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]):not(.t-light):not(.t-dark) .btn.pri{background:var(--amber);color:#2a2118}}
+
+#overlay{position:fixed;inset:0;z-index:20;display:none;align-items:flex-end;justify-content:center;background:var(--backdrop);opacity:0;transition:opacity .3s}
+#overlay.show{display:flex}
+#overlay.open{opacity:1}
+.dialog{width:min(100%,480px);max-height:88vh;overflow:auto;background:var(--card);border-radius:24px 24px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:var(--shadow);transform:translateY(24px);transition:transform .35s ease;display:flex;flex-direction:column;gap:12px}
+#overlay.open .dialog{transform:none}
+@media (min-height:700px){#overlay{align-items:center;padding:16px}.dialog{border-radius:24px;padding-bottom:18px}}
+.dialog h2{margin:0;font-size:20px;font-weight:800}
+.dialog p{margin:0;line-height:1.45;color:var(--ink)}
+.dialog .sub{color:var(--ink-soft);font-size:14px}
+.dlg-acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.lvl-list{display:flex;flex-direction:column;gap:8px}
+.lvl-item{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:12px 14px;border-radius:14px;background:var(--bg2);min-height:58px;transition:background-color .25s,transform .15s}
+.lvl-item:active{transform:scale(.99)}
+.lvl-item b{font-size:17px;font-weight:800}
+.lvl-item span{font-size:13.5px;color:var(--ink-soft)}
+.lvl-item.cur{box-shadow:inset 0 0 0 2px var(--sage)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg2);padding:4px;border-radius:14px}
+.seg button{min-height:42px;border-radius:11px;font-weight:700;font-size:15px;color:var(--ink-soft);transition:background-color .25s,color .25s}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--shadow-s)}
+.menu-row{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--bg2);min-height:52px}
+.menu-row b{font-size:16px;font-weight:800}.menu-row span{font-size:13.5px;color:var(--ink-soft)}
+.lbl{font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--ink-soft)}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="ttl"><h1>Sudoku</h1><span class="lvl" id="lvl">Medio</span></div>
+    <div class="hbtns">
+      <button class="ib" id="btnMenu" aria-label="Menú" title="Menú"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button class="ib" id="btnNew" aria-label="Nueva partida" title="Nueva partida"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+  </header>
+  <div id="boardWrap">
+    <div id="board" role="grid" aria-label="Tablero de sudoku"></div>
+    <div class="prep" id="prep" aria-live="polite">
+      <div class="dots"><b></b><b></b><b></b></div>
+      <div>Preparando tablero…</div>
+      <button class="linkbtn" id="prepCancel" hidden>Cancelar</button>
+    </div>
+  </div>
+  <div id="lower">
+    <section class="hint" id="hint" hidden aria-live="polite">
+      <div class="hbody">
+        <div class="tech" id="hintTech"></div>
+        <p id="hintText"></p>
+        <small id="hintLegend"></small>
+      </div>
+      <div class="acts" id="hintActs"></div>
+    </section>
+    <div id="controls">
+      <div class="tools">
+        <button class="tool" id="bUndo"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Deshacer</button>
+        <button class="tool" id="bErase"><svg class="i" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>Borrar</button>
+        <button class="tool" id="bNotes" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>Notas</button>
+        <button class="tool" id="bHint"><svg class="i" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>Pista</button>
+      </div>
+      <div class="pad" id="pad" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div>
+<div id="overlay" role="dialog" aria-modal="true"></div>
+
+<script id="engine-src">
+/* Motor de Sudoku: solver, generador, graduador lógico y motor de pistas.
+   JS puro, sin dependencias. Funciona en navegador, Web Worker y Node. */
+var Sudoku = (function () {
+'use strict';
+
+/* ======================= Constantes y utilidades ======================= */
+var ALL = 511;
+var POP = new Uint8Array(512);
+for (var q = 1; q < 512; q++) POP[q] = POP[q >> 1] + (q & 1);
+var ROW = new Uint8Array(81), COL = new Uint8Array(81), BOX = new Uint8Array(81);
+for (var q2 = 0; q2 < 81; q2++) { ROW[q2] = (q2 / 9) | 0; COL[q2] = q2 % 9; BOX[q2] = 3 * ((ROW[q2] / 3) | 0) + ((COL[q2] / 3) | 0); }
+// Unidades: 0-8 filas, 9-17 columnas, 18-26 bloques
+var UNITS = [];
+(function () {
+  var r, c, b, k, a;
+  for (r = 0; r < 9; r++) { a = []; for (c = 0; c < 9; c++) a.push(r * 9 + c); UNITS.push(a); }
+  for (c = 0; c < 9; c++) { a = []; for (r = 0; r < 9; r++) a.push(r * 9 + c); UNITS.push(a); }
+  for (b = 0; b < 9; b++) { a = []; for (k = 0; k < 9; k++) a.push((3 * ((b / 3) | 0) + ((k / 3) | 0)) * 9 + 3 * (b % 3) + (k % 3)); UNITS.push(a); }
+})();
+var UNITS_OF = [], PEERS = [], SEES = new Uint8Array(81 * 81);
+(function () {
+  for (var i = 0; i < 81; i++) {
+    UNITS_OF.push([ROW[i], 9 + COL[i], 18 + BOX[i]]);
+    var s = {};
+    UNITS_OF[i].forEach(function (u) { UNITS[u].forEach(function (j) { if (j !== i) s[j] = 1; }); });
+    var arr = Object.keys(s).map(Number).sort(function (a, b) { return a - b; });
+    PEERS.push(arr);
+    arr.forEach(function (j) { SEES[i * 81 + j] = 1; });
+  }
+})();
+var UORDER = [18, 19, 20, 21, 22, 23, 24, 25, 26, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+
+function bit(d) { return 1 << (d - 1); }
+function lg(m) { return 31 - Math.clz32(m); }           // índice del bit más alto (0-based)
+function digitsOf(m) { var r = []; for (var d = 1; d <= 9; d++) if (m & (1 << (d - 1))) r.push(d); return r; }
+
+var rng = Math.random;
+function seed(s) {
+  var a = s >>> 0;
+  rng = function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function shuffle(arr) { for (var i = arr.length - 1; i > 0; i--) { var j = (rng() * (i + 1)) | 0; var t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
+
+function parse(str) { var g = new Array(81); for (var i = 0; i < 81; i++) { var ch = str.charCodeAt(i) - 48; g[i] = (ch >= 1 && ch <= 9) ? ch : 0; } return g; }
+function stringify(g) { var s = ''; for (var i = 0; i < 81; i++) s += g[i] ? String.fromCharCode(48 + g[i]) : '0'; return s; }
+
+/* ======================= Solver con bitmasks + MRV ======================= */
+function solveCore(grid, limit, wantSol, randomize) {
+  var g = new Int8Array(81), rows = new Int16Array(9), cols = new Int16Array(9), boxes = new Int16Array(9);
+  var empties = [], i;
+  for (i = 0; i < 81; i++) {
+    var v = grid[i] | 0;
+    if (v) {
+      var b = 1 << (v - 1);
+      if ((rows[ROW[i]] & b) || (cols[COL[i]] & b) || (boxes[BOX[i]] & b)) return { count: 0, solution: null };
+      rows[ROW[i]] |= b; cols[COL[i]] |= b; boxes[BOX[i]] |= b; g[i] = v;
+    } else empties.push(i);
+  }
+  var count = 0, sol = null;
+  function rec(k) {
+    if (k === 0) { count++; if (wantSol && !sol) sol = Array.prototype.slice.call(g); return count >= limit; }
+    var best = -1, bm = 0, bc = 10, j, m, c, cell;
+    for (j = 0; j < k; j++) {
+      cell = empties[j];
+      m = ALL & ~(rows[ROW[cell]] | cols[COL[cell]] | boxes[BOX[cell]]);
+      c = POP[m];
+      if (c < bc) { bc = c; best = j; bm = m; if (c <= 1) break; }
+    }
+    if (bc === 0) return false;
+    cell = empties[best]; empties[best] = empties[k - 1]; empties[k - 1] = cell;
+    var r = ROW[cell], cc = COL[cell], bx = BOX[cell];
+    var order;
+    if (randomize) { order = shuffle(digitsOf(bm)); }
+    else { order = []; var mm = bm; while (mm) { var lo = mm & -mm; order.push(lg(lo) + 1); mm ^= lo; } }
+    for (var t = 0; t < order.length; t++) {
+      var d = order[t], bb = 1 << (d - 1);
+      rows[r] |= bb; cols[cc] |= bb; boxes[bx] |= bb; g[cell] = d;
+      if (rec(k - 1)) return true;
+      rows[r] &= ~bb; cols[cc] &= ~bb; boxes[bx] &= ~bb; g[cell] = 0;
+    }
+    return false;
+  }
+  rec(empties.length);
+  return { count: count, solution: sol };
+}
+function countSolutions(grid, limit) { return solveCore(grid, limit === undefined ? 2 : limit, false, false).count; }
+function solve(grid) { return solveCore(grid, 1, true, false).solution; }
+function generateFull() { return solveCore(new Array(81).fill(0), 1, true, true).solution; }
+
+/* ======================= Texto en español ======================= */
+var BOX_NAMES = ['el bloque superior izquierdo', 'el bloque superior central', 'el bloque superior derecho',
+  'el bloque central izquierdo', 'el bloque central', 'el bloque central derecho',
+  'el bloque inferior izquierdo', 'el bloque inferior central', 'el bloque inferior derecho'];
+function unitName(u) { return u < 9 ? 'la fila ' + (u + 1) : u < 18 ? 'la columna ' + (u - 8) : BOX_NAMES[u - 18]; }
+function unitDe(u) { var n = unitName(u); return n.indexOf('el ') === 0 ? 'del ' + n.slice(3) : 'de ' + n; }
+function unitA(u) { var n = unitName(u); return n.indexOf('el ') === 0 ? 'al ' + n.slice(3) : 'a ' + n; }
+function unitEn(u) { return 'en ' + unitName(u); }
+function tag(i) { return 'F' + (ROW[i] + 1) + 'C' + (COL[i] + 1); }
+function cellLong(i) { return 'la celda de la fila ' + (ROW[i] + 1) + ', columna ' + (COL[i] + 1); }
+function joinY(a) { if (a.length <= 1) return a.join(''); return a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; }
+function tags(cells) { return joinY(cells.map(tag)); }
+function digs(m) { return joinY(digitsOf(m).map(String)); }
+function elimText(elims) { return elims.map(function (e) { return tag(e.cell) + ' (' + digitsOf(e.mask).join(', ') + ')'; }).join('; '); }
+function commonUnit(a, b) { for (var x = 0; x < 3; x++) for (var y = 0; y < 3; y++) if (UNITS_OF[a][x] === UNITS_OF[b][y]) return UNITS_OF[a][x]; return -1; }
+
+/* ======================= Estado de candidatos ======================= */
+function computeCandidates(values) {
+  var rows = new Int16Array(9), cols = new Int16Array(9), boxes = new Int16Array(9), cand = new Int16Array(81), i;
+  for (i = 0; i < 81; i++) if (values[i]) { var b = 1 << (values[i] - 1); rows[ROW[i]] |= b; cols[COL[i]] |= b; boxes[BOX[i]] |= b; }
+  for (i = 0; i < 81; i++) cand[i] = values[i] ? 0 : (ALL & ~(rows[ROW[i]] | cols[COL[i]] | boxes[BOX[i]]));
+  return cand;
+}
+function makeState(values, elim) {
+  var v = new Int8Array(81), i;
+  for (i = 0; i < 81; i++) v[i] = values[i] | 0;
+  var cand = computeCandidates(v);
+  if (elim) for (i = 0; i < 81; i++) cand[i] &= ~(elim[i] | 0);
+  return { v: v, cand: cand };
+}
+function applyStep(st, s) {
+  var i, j;
+  if (s.placement) {
+    var c = s.placement.cell, d = s.placement.digit, b = 1 << (d - 1);
+    st.v[c] = d; st.cand[c] = 0;
+    for (j = 0; j < PEERS[c].length; j++) st.cand[PEERS[c][j]] &= ~b;
+  }
+  for (i = 0; i < s.eliminations.length; i++) st.cand[s.eliminations[i].cell] &= ~s.eliminations[i].mask;
+}
+function hasContradiction(st) { for (var i = 0; i < 81; i++) if (!st.v[i] && st.cand[i] === 0) return true; return false; }
+
+function mk(o) {
+  var s = { technique: '', name: '', level: 1, digit: 0, nudge: '', explanation: '', regions: [], cells: [], related: [], targets: [], marks: [], placement: null, eliminations: [], colors: null };
+  for (var k in o) s[k] = o[k];
+  return s;
+}
+function elimMarks(elims, digitsMaskFn) {
+  return elims.map(function (e) { return { cell: e.cell, mask: e.mask, role: 'elim' }; });
+}
+
+/* ======================= Técnicas nivel 1 ======================= */
+function nakedSingle(st) {
+  var v = st.v, cand = st.cand, u, k, i, d;
+  // Último número que falta (unidad con una sola celda libre)
+  for (var ui = 0; ui < 27; ui++) {
+    u = UORDER[ui];
+    var empt = -1, n = 0, used = 0;
+    for (k = 0; k < 9; k++) { i = UNITS[u][k]; if (!v[i]) { n++; empt = i; } else used |= 1 << (v[i] - 1); }
+    if (n === 1) {
+      var miss = ALL & ~used;
+      if (POP[miss] !== 1 || !(cand[empt] & miss)) continue;
+      d = lg(miss) + 1;
+      return mk({ technique: 'nakedSingle', variant: 'last', name: 'Último número que falta', level: 1, digit: d,
+        regions: [u], cells: [empt], targets: [empt], placement: { cell: empt, digit: d },
+        nudge: 'Mirá ' + unitName(u) + ': sólo queda un lugar libre.',
+        explanation: 'En ' + unitName(u) + ' ya están todos los números menos el ' + d + ', y sólo queda una celda libre: ' + cellLong(empt) + '. Ahí va el ' + d + '.' });
+    }
+  }
+  for (i = 0; i < 81; i++) {
+    if (!v[i] && POP[cand[i]] === 1) {
+      d = lg(cand[i]) + 1;
+      var others = [], rel = [], e;
+      for (e = 1; e <= 9; e++) if (e !== d) {
+        others.push(e);
+        for (k = 0; k < PEERS[i].length; k++) if (v[PEERS[i][k]] === e) { rel.push(PEERS[i][k]); break; }
+      }
+      var allSeen = rel.length === 8;
+      return mk({ technique: 'nakedSingle', variant: 'single', name: 'Único candidato', level: 1, digit: d,
+        regions: [UNITS_OF[i][2]], cells: [i], related: rel, targets: [i], placement: { cell: i, digit: d },
+        nudge: 'Mirá ' + unitName(18 + BOX[i]) + ': hay una celda donde sólo cabe un número.',
+        explanation: 'En ' + cellLong(i) + ' sólo puede ir el ' + d + '. ' + (allSeen ? 'Todos los otros números (' + others.join(', ') + ') ya aparecen en su fila, su columna o su bloque (celdas marcadas)' : 'Los demás números ya están descartados por su fila, su columna o su bloque') + ', así que el ' + d + ' es el único que queda.' });
+    }
+  }
+  return null;
+}
+function hiddenSingle(st) {
+  var v = st.v, cand = st.cand;
+  for (var ui = 0; ui < 27; ui++) {
+    var u = UORDER[ui], cells = UNITS[u], once = 0, twice = 0, k;
+    for (k = 0; k < 9; k++) { var m = cand[cells[k]]; twice |= once & m; once |= m; }
+    var singles = once & ~twice;
+    if (!singles) continue;
+    var d = lg(singles & -singles) + 1, b = 1 << (d - 1), cell = -1;
+    for (k = 0; k < 9; k++) if (cand[cells[k]] & b) { cell = cells[k]; break; }
+    // celdas que bloquean al resto de la unidad
+    var rel = {}, x, p;
+    for (k = 0; k < 9; k++) {
+      x = cells[k]; if (x === cell || v[x]) continue;
+      for (var pi = 0; pi < PEERS[x].length; pi++) { p = PEERS[x][pi]; if (v[p] === d) { rel[p] = 1; break; } }
+    }
+    var relArr = Object.keys(rel).map(Number);
+    return mk({ technique: 'hiddenSingle', name: 'Único oculto', level: 1, digit: d,
+      regions: [u], cells: [cell], related: relArr, targets: [cell], placement: { cell: cell, digit: d },
+      marks: [{ cell: cell, mask: b, role: 'key' }],
+      nudge: 'Fijate dónde puede ir el ' + d + ' ' + unitEn(u) + '.',
+      explanation: 'En ' + unitName(u) + ', el ' + d + ' sólo tiene un lugar posible: ' + cellLong(cell) + '. ' +
+        (relArr.length ? 'Las otras celdas libres ya tienen un ' + d + ' en su fila, columna o bloque (celdas marcadas), así que no pueden ser ' + d + '. ' : '') +
+        'Por eso el ' + d + ' va ahí.' });
+  }
+  return null;
+}
+
+/* ======================= Técnicas nivel 2 ======================= */
+function pointing(st) {
+  var cand = st.cand;
+  for (var b = 0; b < 9; b++) {
+    var bu = 18 + b;
+    for (var d = 1; d <= 9; d++) {
+      var bt = 1 << (d - 1), cells = UNITS[bu].filter(function (i) { return cand[i] & bt; });
+      if (cells.length < 2 || cells.length > 3) continue;
+      var line = -1;
+      if (cells.every(function (i) { return ROW[i] === ROW[cells[0]]; })) line = ROW[cells[0]];
+      else if (cells.every(function (i) { return COL[i] === COL[cells[0]]; })) line = 9 + COL[cells[0]];
+      if (line < 0) continue;
+      var targets = UNITS[line].filter(function (i) { return BOX[i] !== b && (cand[i] & bt); });
+      if (!targets.length) continue;
+      var elims = targets.map(function (i) { return { cell: i, mask: bt }; });
+      return mk({ technique: 'pointing', name: cells.length === 2 ? 'Par apuntador' : 'Terna apuntadora', level: 2, digit: d,
+        regions: [bu, line], cells: cells, targets: targets, eliminations: elims,
+        marks: cells.map(function (i) { return { cell: i, mask: bt, role: 'key' }; }).concat(elims.map(function (e) { return { cell: e.cell, mask: bt, role: 'elim' }; })),
+        nudge: 'Fijate en el ' + d + ' dentro ' + unitDe(bu) + '.',
+        explanation: 'En ' + unitName(bu) + ', el ' + d + ' sólo puede ir en ' + tags(cells) + ', y todas esas celdas están en ' + unitName(line) + '. Entonces el ' + d + ' de ese bloque tiene que estar en ' + unitName(line) + ', y no puede estar en las demás celdas de esa ' + (line < 9 ? 'fila' : 'columna') + ' fuera del bloque. Se descarta el ' + d + ' en ' + tags(targets) + '.' });
+    }
+  }
+  return null;
+}
+function claiming(st) {
+  var cand = st.cand;
+  for (var line = 0; line < 18; line++) {
+    for (var d = 1; d <= 9; d++) {
+      var bt = 1 << (d - 1), cells = UNITS[line].filter(function (i) { return cand[i] & bt; });
+      if (cells.length < 2 || cells.length > 3) continue;
+      if (!cells.every(function (i) { return BOX[i] === BOX[cells[0]]; })) continue;
+      var bu = 18 + BOX[cells[0]];
+      var targets = UNITS[bu].filter(function (i) { return (line < 9 ? ROW[i] !== line : COL[i] !== line - 9) && (cand[i] & bt); });
+      if (!targets.length) continue;
+      var elims = targets.map(function (i) { return { cell: i, mask: bt }; });
+      return mk({ technique: 'claiming', name: 'Reducción bloque-línea', level: 2, digit: d,
+        regions: [line, bu], cells: cells, targets: targets, eliminations: elims,
+        marks: cells.map(function (i) { return { cell: i, mask: bt, role: 'key' }; }).concat(elims.map(function (e) { return { cell: e.cell, mask: bt, role: 'elim' }; })),
+        nudge: 'Fijate en el ' + d + ' en ' + unitName(line) + '.',
+        explanation: 'En ' + unitName(line) + ', el ' + d + ' sólo puede ir en ' + tags(cells) + ', y todas esas celdas pertenecen ' + unitA(bu) + '. Entonces el ' + d + ' de ' + unitName(line) + ' está dentro de ese bloque, y las demás celdas del bloque (fuera de ' + unitName(line) + ') no pueden ser ' + d + '. Se descarta el ' + d + ' en ' + tags(targets) + '.' });
+    }
+  }
+  return null;
+}
+
+/* ======================= Técnicas nivel 3 y 4 ======================= */
+function eachCombo(arr, n, cb) {
+  var idx = [];
+  function rec(s) {
+    if (idx.length === n) return cb(idx.map(function (i) { return arr[i]; })) === true;
+    for (var i = s; i <= arr.length - (n - idx.length); i++) { idx.push(i); if (rec(i + 1)) { idx.pop(); return true; } idx.pop(); }
+    return false;
+  }
+  rec(0);
+}
+var SUBSET_NAMES = { 2: ['Par', 'desnudo', 'oculto', 'Pair'], 3: ['Terna', 'desnuda', 'oculta', 'Triple'], 4: ['Cuarteto', 'desnudo', 'oculto', 'Quad'] };
+
+function nakedSubset(st, n) {
+  var v = st.v, cand = st.cand, found = null;
+  for (var ui = 0; ui < 27 && !found; ui++) {
+    var u = UORDER[ui];
+    var cells = UNITS[u].filter(function (i) { return !v[i] && POP[cand[i]] >= 2 && POP[cand[i]] <= n; });
+    if (cells.length < n) continue;
+    eachCombo(cells, n, function (combo) {
+      var un = 0; combo.forEach(function (i) { un |= cand[i]; });
+      if (POP[un] !== n) return false;
+      var elims = [];
+      UNITS[u].forEach(function (i) { if (!v[i] && combo.indexOf(i) < 0 && (cand[i] & un)) elims.push({ cell: i, mask: cand[i] & un }); });
+      if (!elims.length) return false;
+      var nm = SUBSET_NAMES[n];
+      found = mk({ technique: 'naked' + nm[3], name: nm[0] + ' ' + nm[1], level: n < 4 ? 3 : 4, digit: 0,
+        regions: [u], cells: combo, targets: elims.map(function (e) { return e.cell; }), eliminations: elims,
+        marks: combo.map(function (i) { return { cell: i, mask: cand[i], role: 'key' }; }).concat(elims.map(function (e) { return { cell: e.cell, mask: e.mask, role: 'elim' }; })),
+        nudge: 'Mirá ' + unitName(u) + ': hay celdas que comparten los mismos candidatos.',
+        explanation: 'En ' + unitName(u) + ', las celdas ' + tags(combo) + ' sólo pueden contener ' + digs(un) + '. Son ' + n + ' celdas para ' + n + ' números: entre ellas se reparten ' + digs(un) + ', y ninguna otra celda ' + unitDe(u) + ' puede tener esos números. Se descarta' + (elims.length > 1 ? 'n' : '') + ': ' + elimText(elims) + '.' });
+      return true;
+    });
+  }
+  return found;
+}
+function hiddenSubset(st, n) {
+  var v = st.v, cand = st.cand, found = null;
+  for (var ui = 0; ui < 27 && !found; ui++) {
+    var u = UORDER[ui], cells = UNITS[u];
+    var pos = [], d, k;
+    for (d = 1; d <= 9; d++) { var pm = 0; for (k = 0; k < 9; k++) if (cand[cells[k]] & (1 << (d - 1))) pm |= 1 << k; pos[d] = pm; }
+    var dl = []; for (d = 1; d <= 9; d++) if (POP[pos[d]] >= 2 && POP[pos[d]] <= n) dl.push(d);
+    if (dl.length < n) continue;
+    eachCombo(dl, n, function (combo) {
+      var un = 0, dm = 0; combo.forEach(function (x) { un |= pos[x]; dm |= 1 << (x - 1); });
+      if (POP[un] !== n) return false;
+      var elims = [], keyCells = [];
+      for (var kk = 0; kk < 9; kk++) if (un & (1 << kk)) { var c = cells[kk]; keyCells.push(c); var rm = cand[c] & ~dm; if (rm) elims.push({ cell: c, mask: rm }); }
+      if (!elims.length) return false;
+      var nm = SUBSET_NAMES[n];
+      found = mk({ technique: 'hidden' + nm[3], name: nm[0] + ' ' + nm[2], level: n < 4 ? 3 : 4, digit: 0,
+        regions: [u], cells: keyCells, targets: keyCells, eliminations: elims,
+        marks: keyCells.map(function (i) { return { cell: i, mask: cand[i] & dm, role: 'key' }; }).concat(elims.map(function (e) { return { cell: e.cell, mask: e.mask, role: 'elim' }; })),
+        nudge: 'Mirá ' + unitName(u) + ': fijate dónde pueden ir los números ' + digs(dm) + '.',
+        explanation: 'En ' + unitName(u) + ', los números ' + digs(dm) + ' sólo pueden ir en las celdas ' + tags(keyCells) + '. Esas ' + n + ' celdas tienen que alojar esos ' + n + ' números, así que no pueden contener nada más. Se descartan los demás candidatos de esas celdas: ' + elimText(elims) + '.' });
+      return true;
+    });
+  }
+  return found;
+}
+
+function fish(st, n) {
+  var cand = st.cand, found = null;
+  for (var d = 1; d <= 9 && !found; d++) {
+    var bt = 1 << (d - 1);
+    for (var orient = 0; orient < 2 && !found; orient++) {
+      // orient 0: base = filas, cobertura = columnas. orient 1: al revés
+      var lines = [], cover = [];
+      for (var k = 0; k < 9; k++) {
+        var cm = 0;
+        for (var j = 0; j < 9; j++) { var cell = orient === 0 ? k * 9 + j : j * 9 + k; if (cand[cell] & bt) cm |= 1 << j; }
+        cover[k] = cm;
+        if (POP[cm] >= 2 && POP[cm] <= n) lines.push(k);
+      }
+      if (lines.length < n) continue;
+      eachCombo(lines, n, function (combo) {
+        var un = 0; combo.forEach(function (k) { un |= cover[k]; });
+        if (POP[un] !== n) return false;
+        var elims = [];
+        for (var j = 0; j < 9; j++) if (un & (1 << j)) for (var r = 0; r < 9; r++) {
+          if (combo.indexOf(r) >= 0) continue;
+          var cell = orient === 0 ? r * 9 + j : j * 9 + r;
+          if (cand[cell] & bt) elims.push({ cell: cell, mask: bt });
+        }
+        if (!elims.length) return false;
+        var keyCells = [];
+        combo.forEach(function (k) { for (var j = 0; j < 9; j++) if (cover[k] & (1 << j)) keyCells.push(orient === 0 ? k * 9 + j : j * 9 + k); });
+        var baseNames = combo.map(function (k) { return k + 1; }), covNames = [];
+        for (var j2 = 0; j2 < 9; j2++) if (un & (1 << j2)) covNames.push(j2 + 1);
+        var baseW = orient === 0 ? 'filas' : 'columnas', covW = orient === 0 ? 'columnas' : 'filas';
+        var regions = combo.map(function (k) { return orient === 0 ? k : 9 + k; });
+        var nm = n === 2 ? 'X-Wing' : 'Swordfish (pez espada)';
+        found = mk({ technique: n === 2 ? 'xwing' : 'swordfish', name: nm, level: 4, digit: d,
+          regions: regions, cells: keyCells, targets: elims.map(function (e) { return e.cell; }), eliminations: elims,
+          marks: keyCells.map(function (i) { return { cell: i, mask: bt, role: 'key' }; }).concat(elims.map(function (e) { return { cell: e.cell, mask: bt, role: 'elim' }; })),
+          nudge: 'Fijate en el ' + d + ' en las ' + baseW + ' ' + joinY(baseNames) + '.',
+          explanation: 'En las ' + baseW + ' ' + joinY(baseNames) + ', el ' + d + ' sólo puede ir en las ' + covW + ' ' + joinY(covNames) + '. ' +
+            (n === 2 ? 'Forman un rectángulo: si el ' + d + ' va en una esquina, tiene que ir también en la esquina opuesta, así que en esas dos ' + baseW + ' el ' + d + ' ocupa justo las ' + covW + ' ' + joinY(covNames) + '. '
+              : 'Cada una de esas ' + baseW + ' necesita su ' + d + ' y sólo dispone de ' + n + ' ' + covW + ' en total, así que el ' + d + ' de esas ' + covW + ' ya está "usado" por estas ' + baseW + '. ') +
+            'Por eso se descarta el ' + d + ' en el resto de esas ' + covW + ': ' + tags(elims.map(function (e) { return e.cell; })) + '.' });
+        return true;
+      });
+    }
+  }
+  return found;
+}
+
+function xyWing(st) {
+  var v = st.v, cand = st.cand;
+  for (var p = 0; p < 81; p++) {
+    if (v[p] || POP[cand[p]] !== 2) continue;
+    var cp = cand[p], pe = PEERS[p];
+    var as = pe.filter(function (i) { return !v[i] && POP[cand[i]] === 2 && POP[cand[i] & cp] === 1; });
+    for (var ai = 0; ai < as.length; ai++) {
+      var A = as[ai], x = cand[A] & cp, z = cand[A] & ~cp, y = cp & ~x;
+      var wantB = y | z;
+      for (var bi = 0; bi < as.length; bi++) {
+        var B = as[bi];
+        if (B === A || cand[B] !== wantB) continue;
+        var elims = [];
+        for (var i = 0; i < 81; i++) if (!v[i] && (cand[i] & z) && SEES[i * 81 + A] && SEES[i * 81 + B]) elims.push({ cell: i, mask: z });
+        if (!elims.length) continue;
+        var dx = lg(x) + 1, dy = lg(y) + 1, dz = lg(z) + 1;
+        return mk({ technique: 'xywing', name: 'XY-Wing', level: 4, digit: dz,
+          regions: [], cells: [p, A, B], targets: elims.map(function (e) { return e.cell; }), eliminations: elims,
+          marks: [{ cell: p, mask: cp, role: 'key' }, { cell: A, mask: cand[A], role: 'key' }, { cell: B, mask: cand[B], role: 'key' }].concat(elims.map(function (e) { return { cell: e.cell, mask: z, role: 'elim' }; })),
+          nudge: 'Fijate en las celdas con dos candidatos alrededor de ' + tag(p) + '.',
+          explanation: 'El pivote ' + tag(p) + ' sólo puede ser ' + dx + ' o ' + dy + '. ' + tag(A) + ' (' + dx + ' y ' + dz + ') y ' + tag(B) + ' (' + dy + ' y ' + dz + ') lo "ven". Si el pivote es ' + dx + ', ' + tag(A) + ' tiene que ser ' + dz + '; si el pivote es ' + dy + ', ' + tag(B) + ' tiene que ser ' + dz + '. En cualquier caso, ' + tag(A) + ' o ' + tag(B) + ' es ' + dz + ', así que cualquier celda que vea a las dos no puede ser ' + dz + '. Se descarta el ' + dz + ' en ' + tags(elims.map(function (e) { return e.cell; })) + '.' });
+      }
+    }
+  }
+  return null;
+}
+
+/* ======================= Técnicas nivel 5 ======================= */
+function xyzWing(st) {
+  var v = st.v, cand = st.cand;
+  for (var p = 0; p < 81; p++) {
+    if (v[p] || POP[cand[p]] !== 3) continue;
+    var cp = cand[p];
+    var ps = PEERS[p].filter(function (i) { return !v[i] && POP[cand[i]] === 2 && (cand[i] & ~cp) === 0; });
+    for (var ai = 0; ai < ps.length; ai++) for (var bi = ai + 1; bi < ps.length; bi++) {
+      var A = ps[ai], B = ps[bi];
+      if ((cand[A] | cand[B]) !== cp || POP[cand[A] & cand[B]] !== 1) continue;
+      var z = cand[A] & cand[B];
+      var elims = [];
+      for (var i = 0; i < 81; i++) if (!v[i] && i !== p && (cand[i] & z) && SEES[i * 81 + A] && SEES[i * 81 + B] && SEES[i * 81 + p]) elims.push({ cell: i, mask: z });
+      if (!elims.length) continue;
+      var dz = lg(z) + 1, dx = lg(cand[A] & ~z) + 1, dy = lg(cand[B] & ~z) + 1;
+      return mk({ technique: 'xyzwing', name: 'XYZ-Wing', level: 5, digit: dz,
+        regions: [], cells: [p, A, B], targets: elims.map(function (e) { return e.cell; }), eliminations: elims,
+        marks: [{ cell: p, mask: cp, role: 'key' }, { cell: A, mask: cand[A], role: 'key' }, { cell: B, mask: cand[B], role: 'key' }].concat(elims.map(function (e) { return { cell: e.cell, mask: z, role: 'elim' }; })),
+        nudge: 'Fijate en ' + tag(p) + ' y en las celdas de dos candidatos que lo rodean.',
+        explanation: 'El pivote ' + tag(p) + ' tiene como candidatos ' + digs(cp) + '. ' + tag(A) + ' (' + dx + ' y ' + dz + ') y ' + tag(B) + ' (' + dy + ' y ' + dz + ') lo ven. Si el pivote es ' + dx + ', ' + tag(A) + ' es ' + dz + '; si es ' + dy + ', ' + tag(B) + ' es ' + dz + '; y si es ' + dz + ', ya está. Siempre hay un ' + dz + ' en el pivote o en una de las dos alas, así que cualquier celda que vea a las tres no puede ser ' + dz + '. Se descarta el ' + dz + ' en ' + tags(elims.map(function (e) { return e.cell; })) + '.' });
+    }
+  }
+  return null;
+}
+
+function coloring(st) {
+  var v = st.v, cand = st.cand;
+  for (var d = 1; d <= 9; d++) {
+    var bt = 1 << (d - 1), adj = {}, u, k;
+    for (u = 0; u < 27; u++) {
+      var cs = UNITS[u].filter(function (i) { return cand[i] & bt; });
+      if (cs.length === 2) { (adj[cs[0]] = adj[cs[0]] || []).push(cs[1]); (adj[cs[1]] = adj[cs[1]] || []).push(cs[0]); }
+    }
+    var color = {}, keys = Object.keys(adj).map(Number);
+    for (var ki = 0; ki < keys.length; ki++) {
+      var s0 = keys[ki]; if (color[s0] !== undefined) continue;
+      var comp = [[], []], queue = [s0]; color[s0] = 0; comp[0].push(s0);
+      while (queue.length) {
+        var c = queue.shift();
+        adj[c].forEach(function (n) { if (color[n] === undefined) { color[n] = 1 - color[c]; comp[color[n]].push(n); queue.push(n); } });
+      }
+      if (!comp[0].length || !comp[1].length) continue;
+      var inComp = {}; comp[0].concat(comp[1]).forEach(function (i) { inComp[i] = 1; });
+      var nameC = ['azules', 'naranjas'];
+      var keyMarks = comp[0].map(function (i) { return { cell: i, mask: bt, role: 'a' }; }).concat(comp[1].map(function (i) { return { cell: i, mask: bt, role: 'b' }; }));
+      var intro = 'Las celdas donde el ' + d + ' tiene sólo dos lugares posibles en una fila, columna o bloque forman parejas: en cada pareja una es ' + d + ' y la otra no. Pintamos esas parejas alternando colores: azules (' + tags(comp[0]) + ') y naranjas (' + tags(comp[1]) + '). O bien todas las azules son ' + d + ', o bien todas las naranjas lo son. ';
+      // Regla 2: dos celdas del mismo color que se ven
+      for (var col = 0; col < 2; col++) {
+        var list = comp[col], pair = null;
+        for (var a = 0; a < list.length && !pair; a++) for (var b = a + 1; b < list.length; b++) if (SEES[list[a] * 81 + list[b]]) { pair = [list[a], list[b]]; break; }
+        if (pair) {
+          var elims = list.map(function (i) { return { cell: i, mask: bt }; });
+          return mk({ technique: 'coloring', name: 'Colores simples', level: 5, digit: d, regions: [], cells: comp[0].concat(comp[1]), targets: list.slice(),
+            eliminations: elims, colors: { a: comp[0], b: comp[1] },
+            marks: keyMarks.map(function (m) { return list.indexOf(m.cell) >= 0 ? { cell: m.cell, mask: bt, role: 'elim' } : m; }),
+            nudge: 'Fijate en el ' + d + ': hay una cadena de parejas que se pueden pintar de dos colores.',
+            explanation: intro + 'Pero ' + tag(pair[0]) + ' y ' + tag(pair[1]) + ' son del mismo color y se ven entre sí: no pueden ser ' + d + ' a la vez. Entonces ese color no puede ser el verdadero, y se descarta el ' + d + ' en todas las celdas ' + nameC[col] + ': ' + tags(list) + '.' });
+        }
+      }
+      // Regla 4: una celda que ve a los dos colores
+      var el2 = [];
+      for (var i = 0; i < 81; i++) {
+        if (v[i] || inComp[i] || !(cand[i] & bt)) continue;
+        var s1 = comp[0].some(function (j) { return SEES[i * 81 + j]; }), s2 = comp[1].some(function (j) { return SEES[i * 81 + j]; });
+        if (s1 && s2) el2.push({ cell: i, mask: bt });
+      }
+      if (el2.length) {
+        return mk({ technique: 'coloring', name: 'Colores simples', level: 5, digit: d, regions: [], cells: comp[0].concat(comp[1]), targets: el2.map(function (e) { return e.cell; }),
+          eliminations: el2, colors: { a: comp[0], b: comp[1] },
+          marks: keyMarks.concat(el2.map(function (e) { return { cell: e.cell, mask: bt, role: 'elim' }; })),
+          nudge: 'Fijate en el ' + d + ': hay una cadena de parejas que se pueden pintar de dos colores.',
+          explanation: intro + 'Una de las dos opciones es cierta, así que hay un ' + d + ' azul o uno naranja. Las celdas ' + tags(el2.map(function (e) { return e.cell; })) + ' ven a una celda azul y a una naranja: pase lo que pase, una de ellas tiene el ' + d + ' y las ve. Por eso ahí no puede ir el ' + d + ' y se descarta.' });
+      }
+    }
+  }
+  return null;
+}
+
+// Cadenas alternantes. mode: 'x' (un solo dígito), 'xy' (celdas de dos candidatos), 'aic' (general)
+var MAXN = 16;
+var _seen = new Int32Array(1458), _stamp = 0, _par = new Int16Array(1458), _dist = new Uint8Array(1458), _queue = new Int16Array(1458);
+function chainStep(st, mode, quick) {
+  var v = st.v, cand = st.cand, c, d, u, k;
+  var strong = new Array(729), skind = new Array(729);
+  for (var q = 0; q < 729; q++) { strong[q] = null; }
+  function addStrong(a, b, kind) {
+    (strong[a] = strong[a] || []).push(b); (skind[a] = skind[a] || []).push(kind);
+    (strong[b] = strong[b] || []).push(a); (skind[b] = skind[b] || []).push(kind);
+  }
+  if (mode !== 'x') for (c = 0; c < 81; c++) if (!v[c] && POP[cand[c]] === 2) { var ds = digitsOf(cand[c]); addStrong(c * 9 + ds[0] - 1, c * 9 + ds[1] - 1, 0); }
+  if (mode !== 'xy') for (u = 0; u < 27; u++) for (d = 1; d <= 9; d++) {
+    var cs = UNITS[u].filter(function (i) { return cand[i] & (1 << (d - 1)); });
+    if (cs.length === 2) addStrong(cs[0] * 9 + d - 1, cs[1] * 9 + d - 1, 1);
+  }
+  var best = null, bestLen = MAXN + 1;
+  for (var n0 = 0; n0 < 729; n0++) {
+    if (!strong[n0]) continue;
+    var c0 = (n0 / 9) | 0, d0 = (n0 % 9) + 1, b0 = 1 << (d0 - 1);
+    _stamp++;
+    var qh = 0, qt = 0, s = n0 * 2;
+    _seen[s] = _stamp; _par[s] = -1; _dist[s] = 1; _queue[qt++] = s;
+    var hit = null;
+    while (qh < qt && !hit) {
+      var cur = _queue[qh++], node = cur >> 1, ph = cur & 1, dn = _dist[cur];
+      if (dn + 1 >= bestLen) break;
+      if (ph === 0) {
+        var nb = strong[node];
+        if (!nb) continue;
+        for (k = 0; k < nb.length; k++) {
+          var m = nb[k], ns = m * 2 + 1;
+          if (_seen[ns] === _stamp) continue;
+          _seen[ns] = _stamp; _par[ns] = cur; _dist[ns] = dn + 1; _queue[qt++] = ns;
+          if ((m % 9) + 1 === d0 && m !== n0) {
+            var cm = (m / 9) | 0, el = [];
+            for (var x = 0; x < 81; x++) if (!v[x] && x !== c0 && x !== cm && (cand[x] & b0) && SEES[x * 81 + c0] && SEES[x * 81 + cm]) el.push(x);
+            if (el.length) { hit = { state: ns, elim: el }; break; }
+          }
+        }
+      } else {
+        var cc = (node / 9) | 0, dd = (node % 9) + 1, bb = 1 << (dd - 1);
+        var cands = [];
+        for (var pi = 0; pi < PEERS[cc].length; pi++) { var pc = PEERS[cc][pi]; if (cand[pc] & bb) cands.push(pc * 9 + dd - 1); }
+        if (mode === 'aic') for (var e = 1; e <= 9; e++) if (e !== dd && (cand[cc] & (1 << (e - 1)))) cands.push(cc * 9 + e - 1);
+        for (k = 0; k < cands.length; k++) {
+          var m2 = cands[k], ns2 = m2 * 2;
+          if (_seen[ns2] === _stamp) continue;
+          _seen[ns2] = _stamp; _par[ns2] = cur; _dist[ns2] = dn + 1; _queue[qt++] = ns2;
+        }
+      }
+    }
+    if (hit) {
+      var len = _dist[hit.state];
+      if (len < bestLen) {
+        var path = [], sx = hit.state;
+        while (sx !== -1) { path.push(sx >> 1); sx = _par[sx]; }
+        path.reverse();
+        best = { path: path, elim: hit.elim, digit: d0 };
+        bestLen = len;
+        if (quick) break;
+      }
+    }
+  }
+  if (!best) return null;
+  return buildChainStep(st, best, mode);
+}
+function buildChainStep(st, ch, mode) {
+  var path = ch.path, d = ch.digit, bt = 1 << (d - 1), cand = st.cand;
+  var nodesC = path.map(function (n) { return (n / 9) | 0; }), nodesD = path.map(function (n) { return (n % 9) + 1; });
+  var lines = [], j;
+  for (j = 0; j < path.length - 1; j++) {
+    var a = nodesC[j], b = nodesC[j + 1], da = nodesD[j], db = nodesD[j + 1], line;
+    if (j % 2 === 0) { // enlace fuerte
+      if (a === b) line = (j + 1) + '. Si ' + tag(a) + ' no es ' + da + ', es ' + db + ' (sólo tiene candidatos ' + da + ' y ' + db + ').';
+      else line = (j + 1) + '. Si ' + tag(a) + ' no es ' + da + ', ' + tag(b) + ' es ' + db + ' (es el único otro lugar del ' + da + ' ' + unitEn(commonUnit(a, b)) + ').';
+    } else { // enlace débil
+      if (a === b) line = (j + 1) + '. Si ' + tag(a) + ' es ' + da + ', esa misma celda no puede ser ' + db + ' (una celda tiene un solo número).';
+      else line = (j + 1) + '. Si ' + tag(a) + ' es ' + da + ', ' + tag(b) + ' no puede ser ' + db + ' (se ven ' + unitEn(commonUnit(a, b)) + ').';
+    }
+    lines.push(line);
+  }
+  var first = nodesC[0], last = nodesC[path.length - 1];
+  var elims = ch.elim.map(function (i) { return { cell: i, mask: bt }; });
+  var marks = [], seenCell = {};
+  path.forEach(function (n, idx) { marks.push({ cell: nodesC[idx], mask: 1 << (nodesD[idx] - 1), role: idx % 2 === 0 ? 'a' : 'b' }); });
+  elims.forEach(function (e) { marks.push({ cell: e.cell, mask: bt, role: 'elim' }); });
+  var name = mode === 'x' ? 'Cadena X (un solo número)' : mode === 'xy' ? 'Cadena XY' : 'Cadena alternante (AIC)';
+  var uniq = []; nodesC.forEach(function (c) { if (uniq.indexOf(c) < 0) uniq.push(c); });
+  return mk({ technique: mode === 'x' ? 'xchain' : mode === 'xy' ? 'xychain' : 'aic', name: name, level: 5, digit: d,
+    regions: [], cells: uniq, targets: ch.elim.slice(), eliminations: elims, marks: marks,
+    colors: { a: nodesC.filter(function (c, i) { return i % 2 === 0; }), b: nodesC.filter(function (c, i) { return i % 2 === 1; }) },
+    nudge: 'Fijate en el ' + d + ': hay una cadena de celdas enlazadas que arranca en ' + tag(first) + '.',
+    explanation: 'Seguimos una cadena que alterna "no es" y "es" (azul: el candidato no es válido; naranja: sí lo es):\n' + lines.join('\n') +
+      '\nConclusión: o bien ' + tag(first) + ' es ' + d + ', o bien ' + tag(last) + ' es ' + d + '. Una de las dos puntas tiene el ' + d + ', así que ninguna celda que vea a ambas puede tenerlo. Se descarta el ' + d + ' en ' + tags(ch.elim) + '.' });
+}
+
+/* ======================= Lista de técnicas y solver lógico ======================= */
+var TECHS = [
+  { key: 'nakedSingle', level: 1, f: nakedSingle },
+  { key: 'hiddenSingle', level: 1, f: hiddenSingle },
+  { key: 'pointing', level: 2, f: pointing },
+  { key: 'claiming', level: 2, f: claiming },
+  { key: 'nakedPair', level: 3, f: function (s) { return nakedSubset(s, 2); } },
+  { key: 'hiddenPair', level: 3, f: function (s) { return hiddenSubset(s, 2); } },
+  { key: 'nakedTriple', level: 3, f: function (s) { return nakedSubset(s, 3); } },
+  { key: 'hiddenTriple', level: 3, f: function (s) { return hiddenSubset(s, 3); } },
+  { key: 'xwing', level: 4, f: function (s) { return fish(s, 2); } },
+  { key: 'xywing', level: 4, f: xyWing },
+  { key: 'swordfish', level: 4, f: function (s) { return fish(s, 3); } },
+  { key: 'nakedQuad', level: 4, f: function (s) { return nakedSubset(s, 4); } },
+  { key: 'hiddenQuad', level: 4, f: function (s) { return hiddenSubset(s, 4); } },
+  { key: 'xyzwing', level: 5, f: xyzWing },
+  { key: 'coloring', level: 5, f: coloring },
+  { key: 'xchain', level: 5, f: function (s, q) { return chainStep(s, 'x', q); } },
+  { key: 'xychain', level: 5, f: function (s, q) { return chainStep(s, 'xy', q); } },
+  { key: 'aic', level: 5, f: function (s, q) { return chainStep(s, 'aic', q); } }
+];
+function nextStep(st, maxLevel, quick) {
+  maxLevel = maxLevel || 5;
+  for (var t = 0; t < TECHS.length; t++) {
+    if (TECHS[t].level > maxLevel) break;
+    var s = TECHS[t].f(st, quick);
+    if (s) return s;
+  }
+  return null;
+}
+// Resuelve con lógica. opts: {maxLevel, elim, quick, collect}
+function logicSolve(grid, opts) {
+  opts = opts || {};
+  var st = makeState(grid, opts.elim), maxLevel = 0, steps = [], counts = {}, n = 0;
+  while (true) {
+    var empty = 0; for (var i = 0; i < 81; i++) if (!st.v[i]) empty++;
+    if (!empty) return { solved: true, maxLevel: maxLevel, steps: steps, counts: counts, nSteps: n, state: st };
+    if (hasContradiction(st)) return { solved: false, contradiction: true, maxLevel: maxLevel, steps: steps, counts: counts, nSteps: n, state: st };
+    var s = nextStep(st, opts.maxLevel || 5, opts.quick);
+    if (!s) return { solved: false, maxLevel: maxLevel, steps: steps, counts: counts, nSteps: n, state: st };
+    if (s.level > maxLevel) maxLevel = s.level;
+    counts[s.technique] = (counts[s.technique] || 0) + 1; n++;
+    if (opts.collect) steps.push(s);
+    applyStep(st, s);
+  }
+}
+function grade(grid, quick) {
+  var r = logicSolve(grid, { quick: quick !== false });
+  return r.solved ? r.maxLevel : null;
+}
+
+/* ======================= Generador ======================= */
+var LEVELS = [
+  { id: 1, name: 'Fácil', desc: 'Para empezar con calma: sólo números que se ven a simple vista.' },
+  { id: 2, name: 'Medio', desc: 'Pide algún razonamiento entre bloques y líneas.' },
+  { id: 3, name: 'Difícil', desc: 'Parejas y ternas de candidatos escondidas.' },
+  { id: 4, name: 'Experto', desc: 'Figuras como X-Wing, alas y cuartetos.' },
+  { id: 5, name: 'Diabólico', desc: 'Cadenas largas de deducciones. Para pensar de verdad.' }
+];
+var PARAMS = {
+  1: { cap: 1, min: [35, 42] },
+  2: { cap: 2, min: [31, 35] },
+  3: { cap: 3, min: [27, 31] },
+  4: { cap: 4, min: [0, 0] },
+  5: { cap: 0, min: [0, 0] }
+};
+function carve(solution, level) {
+  var P = PARAMS[level], puzzle = solution.slice(), order = shuffle(Array.apply(null, Array(81)).map(function (_, i) { return i; }));
+  var minClues = P.min[0] + ((rng() * (P.min[1] - P.min[0] + 1)) | 0), clues = 81;
+  for (var t = 0; t < 81 && clues > minClues; t++) {
+    var i = order[t], old = puzzle[i];
+    puzzle[i] = 0;
+    var ok = countSolutions(puzzle, 2) === 1;
+    if (ok && P.cap) { var r = logicSolve(puzzle, { maxLevel: P.cap, quick: true }); ok = r.solved; }
+    if (ok) clues--; else puzzle[i] = old;
+  }
+  return puzzle;
+}
+// Un intento: devuelve un puzzle del nivel pedido o null
+function attempt(level) {
+  var sol = generateFull(), puzzle = carve(sol, level);
+  var r = logicSolve(puzzle, { quick: true });
+  if (!r.solved || r.maxLevel !== level) return null;
+  // Exigencias extra para los niveles altos (que no sean "apenas" de ese nivel)
+  var c = r.counts, hard4 = 0, hard5 = 0, chainy = 0, k;
+  for (k = 0; k < TECHS.length; k++) {
+    var n = c[TECHS[k].key] || 0;
+    if (TECHS[k].level === 4) hard4 += n;
+    if (TECHS[k].level === 5) { hard5 += n; if (TECHS[k].key !== 'xyzwing') chainy += n; }
+  }
+  if (level === 4 && hard4 < 2) return null;
+  if (level === 5 && (hard5 < 3 || chainy < 1)) return null;
+  var clues = 0; for (var i = 0; i < 81; i++) if (puzzle[i]) clues++;
+  return { puzzle: stringify(puzzle), solution: stringify(sol), level: level, clues: clues, counts: r.counts, nSteps: r.nSteps };
+}
+function generatePuzzle(level, opts) {
+  opts = opts || {}; var tries = 0, t0 = Date.now();
+  while (true) {
+    tries++;
+    var r = attempt(level);
+    if (r) { r.tries = tries; r.ms = Date.now() - t0; return r; }
+    if (opts.maxTries && tries >= opts.maxTries) return null;
+    if (opts.deadline && Date.now() > opts.deadline) return null;
+  }
+}
+
+/* ======================= Motor de pistas ======================= */
+// values: 81 enteros (pistas + dígitos del usuario); solution: 81 enteros; elim: máscaras ya descartadas por pistas aplicadas
+function findHint(values, solution, elim) {
+  var i, empties = 0;
+  for (i = 0; i < 81; i++) {
+    if (values[i] && values[i] !== solution[i]) {
+      return { kind: 'wrong', cell: i, level: 0,
+        nudge: 'Hay un número equivocado. Fijate en la celda marcada.',
+        explanation: 'El número de ' + cellLong(i) + ' no es correcto. Podés borrarlo y volver a pensar esa celda.' };
+    }
+    if (!values[i]) empties++;
+  }
+  if (!empties) return { kind: 'none' };
+  var st = makeState(values, elim);
+  var s = hasContradiction(st) ? null : nextStep(st, 5, false);
+  if (s) {
+    // verificación de seguridad contra la solución
+    var ok = true;
+    if (s.placement && solution[s.placement.cell] !== s.placement.digit) ok = false;
+    s.eliminations.forEach(function (e) { if (e.mask & (1 << (solution[e.cell] - 1))) ok = false; });
+    if (ok) return { kind: 'step', step: s };
+  }
+  // Último recurso: celda con menos candidatos (según la solución)
+  var bc = 10, bi = -1, cand = computeCandidates(values);
+  for (i = 0; i < 81; i++) if (!values[i] && POP[cand[i]] < bc) { bc = POP[cand[i]]; bi = i; }
+  var d = solution[bi];
+  return { kind: 'fallback', cell: bi, digit: d,
+    step: mk({ technique: 'fallback', name: 'Jugada avanzada', level: 5, digit: d, regions: [UNITS_OF[bi][2]], cells: [bi], targets: [bi], placement: { cell: bi, digit: d },
+      nudge: 'No encuentro un razonamiento corto desde acá. Mirá ' + unitName(18 + BOX[bi]) + '.',
+      explanation: 'Desde esta posición no hay una deducción sencilla que pueda explicarte paso a paso. Según la solución del tablero, en ' + cellLong(bi) + ' va el ' + d + '.' }) };
+}
+
+return {
+  ALL: ALL, POP: POP, ROW: ROW, COL: COL, BOX: BOX, UNITS: UNITS, PEERS: PEERS, UNITS_OF: UNITS_OF, SEES: SEES,
+  seed: seed, parse: parse, stringify: stringify, countSolutions: countSolutions, solve: solve, generateFull: generateFull,
+  computeCandidates: computeCandidates, makeState: makeState, applyStep: applyStep, nextStep: nextStep, logicSolve: logicSolve, grade: grade,
+  TECHS: TECHS, LEVELS: LEVELS, attempt: attempt, generatePuzzle: generatePuzzle, findHint: findHint, digitsOf: digitsOf,
+  unitName: unitName, tag: tag
+};
+})();
+if (typeof module !== 'undefined') module.exports = Sudoku;
+
+</script>
+<script>
+(function () {
+'use strict';
+var S = window.Sudoku;
+var LV = S.LEVELS, ROW = S.ROW, COL = S.COL, BOX = S.BOX, SEES = S.SEES;
+function $(s) { return document.querySelector(s); }
+function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+var reduceMotion = false;
+try { reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+/* ---------- Almacenamiento seguro ---------- */
+var K_GAME = 'sudoku.game.v1', K_PREF = 'sudoku.pref.v1', K_PRE = 'sudoku.prefetch.v1';
+function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+function lsJSON(k) { try { var s = lsGet(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+
+/* ---------- Estado ---------- */
+var G = null, PUZ = null, SOL = null, H = null, waving = false, popSet = {}, preparing = false;
+var cells = [];
+var pref = { theme: 'system' };
+var pre = {};   // puzzles prefabricados por nivel
+
+function val(i) { return PUZ[i] || G.vals[i]; }
+function z81() { var a = []; for (var i = 0; i < 81; i++) a.push(0); return a; }
+function validArr(a) { return Array.isArray(a) && a.length === 81; }
+function validGame(g) {
+  return g && typeof g.puzzle === 'string' && g.puzzle.length === 81 && typeof g.solution === 'string' && g.solution.length === 81 &&
+    validArr(g.vals) && validArr(g.notes) && validArr(g.elim) && g.level >= 1 && g.level <= 5;
+}
+function setGame(g) {
+  G = g; PUZ = S.parse(g.puzzle); SOL = S.parse(g.solution); H = null; waving = false; popSet = {};
+}
+function newGameData(level, p) {
+  return { level: level, puzzle: p.puzzle, solution: p.solution, vals: z81(), notes: z81(), elim: z81(), hist: [], notesMode: false, sel: -1, won: false, last: -1 };
+}
+function serialize() {
+  if (!G) return {};
+  return { game: { level: G.level, puzzle: G.puzzle, solution: G.solution, vals: G.vals, notes: G.notes, elim: G.elim, hist: G.hist.slice(-80), notesMode: G.notesMode, sel: G.sel, won: G.won, last: G.last } };
+}
+var saveT = null;
+function save() { clearTimeout(saveT); saveT = setTimeout(function () { if (G) lsSet(K_GAME, JSON.stringify(serialize().game)); }, 150); }
+function savePre() { lsSet(K_PRE, JSON.stringify(pre)); }
+function savePref() { lsSet(K_PREF, JSON.stringify(pref)); }
+
+/* ---------- Tablero ---------- */
+function buildBoard() {
+  var b = $('#board');
+  for (var bx = 0; bx < 9; bx++) {
+    var box = el('div', 'box');
+    for (var k = 0; k < 9; k++) {
+      var r = 3 * ((bx / 3) | 0) + ((k / 3) | 0), c = 3 * (bx % 3) + (k % 3), i = r * 9 + c;
+      var cell = el('div', 'cell', '<span class="v"></span><span class="gv"></span><span class="notes"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i><i>8</i><i>9</i></span>');
+      cell.setAttribute('role', 'gridcell'); cell.dataset.i = i;
+      cell._v = cell.children[0]; cell._g = cell.children[1]; cell._n = Array.prototype.slice.call(cell.children[2].children);
+      cell._cls = ''; cell._val = -1; cell._gv = 0; cell._ncls = []; cell._al = '';
+      cells[i] = cell; box.appendChild(cell);
+    }
+    b.appendChild(box);
+  }
+  b.addEventListener('pointerdown', function (e) {
+    var c = e.target.closest ? e.target.closest('.cell') : null;
+    if (!c || !G || preparing) return;
+    e.preventDefault();
+    G.sel = +c.dataset.i; render(); save();
+  });
+  b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+}
+function pad() {
+  var p = $('#pad');
+  for (var d = 1; d <= 9; d++) { var b = el('button', '', String(d)); b.dataset.d = d; b.setAttribute('aria-label', 'Número ' + d); p.appendChild(b); }
+  p.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && !b.disabled) onDigit(+b.dataset.d); });
+}
+
+function hintView() {
+  if (!H) return null;
+  var v = { region: {}, key: {}, target: {}, rel: {}, a: {}, b: {}, marks: {}, ghost: null, place: -1, wrong: -1 };
+  if (H.kind === 'wrong') { v.wrong = H.cell; return v; }
+  var s = H.step;
+  s.regions.forEach(function (u) { S.UNITS[u].forEach(function (i) { v.region[i] = 1; }); });
+  if (H.phase === 1) { if (!s.regions.length) s.cells.forEach(function (i) { v.region[i] = 1; }); return v; }
+  s.cells.forEach(function (i) { v.key[i] = 1; });
+  s.related.forEach(function (i) { v.rel[i] = 1; });
+  s.targets.forEach(function (i) { v.target[i] = 1; });
+  if (s.colors) { s.colors.a.forEach(function (i) { v.a[i] = 1; }); s.colors.b.forEach(function (i) { v.b[i] = 1; }); }
+  s.marks.forEach(function (m) { (v.marks[m.cell] = v.marks[m.cell] || []).push(m); });
+  if (s.placement) { v.ghost = s.placement; v.place = s.placement.cell; }
+  return v;
+}
+
+/* ¿el dígito d ya está puesto en la fila, columna o bloque de la celda i? */
+function seen(i, d) { var pe = S.PEERS[i]; for (var k = 0; k < pe.length; k++) if (val(pe[k]) === d) return true; return false; }
+function render() {
+  if (!G) return;
+  var sel = G.sel, sv = sel >= 0 ? val(sel) : 0, hv = hintView(), i, d;
+  for (i = 0; i < 81; i++) {
+    var cell = cells[i], v = val(i), given = PUZ[i] !== 0, err = !given && v && v !== SOL[i];
+    var cls = 'cell';
+    if (given) cls += ' g'; else if (v) cls += ' u';
+    if (err) cls += ' err';
+    if (v) cls += ' hasv';
+    if (i === sel) cls += ' sel';
+    else if (sel >= 0 && (ROW[i] === ROW[sel] || COL[i] === COL[sel] || BOX[i] === BOX[sel])) cls += ' peer';
+    if (sv && v === sv && i !== sel) cls += ' same';
+    if (popSet[i]) cls += ' pop';
+    if (waving) cls += ' wave';
+    if (hv) {
+      if (hv.region[i]) cls += ' hr';
+      if (hv.rel[i]) cls += ' hrel';
+      if (hv.a[i]) cls += ' ha';
+      if (hv.b[i]) cls += ' hb';
+      if (hv.key[i]) cls += ' hk';
+      if (hv.target[i] && hv.place !== i) cls += ' ht';
+      if (hv.place === i) cls += ' hp';
+      if (hv.wrong === i) cls += ' hw';
+    }
+    if (cls !== cell._cls) { cell.className = cls; cell._cls = cls; }
+    if (cell._val !== v) { cell._v.textContent = v || ''; cell._val = v; }
+    var gd = hv && hv.ghost && hv.ghost.cell === i ? hv.ghost.digit : 0;
+    if (cell._gv !== gd) { cell._g.textContent = gd || ''; cell._gv = gd; }
+    // notas
+    var nm = G.notes[i], roles = null;
+    if (hv && hv.marks[i]) {
+      roles = {};
+      hv.marks[i].forEach(function (m) { for (var dd = 1; dd <= 9; dd++) if (m.mask & (1 << (dd - 1))) { if (!(roles[dd] === 'e')) roles[dd] = m.role; } });
+    }
+    for (d = 1; d <= 9; d++) {
+      var nc = '';
+      if (!v && (nm & (1 << (d - 1)))) { nc = 'on'; if (seen(i, d)) nc += ' cf'; else if (sv === d) nc += ' hl'; }
+      if (roles && roles[d]) nc = roles[d] === 'key' ? 'k' : roles[d] === 'elim' ? 'e' : roles[d];
+      if (cell._ncls[d - 1] !== nc) { cell._n[d - 1].className = nc; cell._ncls[d - 1] = nc; }
+    }
+    var al = 'Fila ' + (ROW[i] + 1) + ', columna ' + (COL[i] + 1) + (v ? ': ' + v : ': vacía');
+    if (cell._al !== al) { cell.setAttribute('aria-label', al); cell._al = al; }
+  }
+  renderPad(); renderHint();
+  $('#lvl').textContent = LV[G.level - 1].name;
+}
+function renderPad() {
+  var counts = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], i, bs = $('#pad').children;
+  for (i = 0; i < 81; i++) { var v = val(i); if (v && v === SOL[i]) counts[v]++; }
+  for (i = 0; i < 9; i++) { var done = counts[i + 1] >= 9; bs[i].classList.toggle('done', done); bs[i].disabled = done || G.won; }
+  $('#pad').classList.toggle('notesmode', G.notesMode);
+  $('#bNotes').setAttribute('aria-pressed', G.notesMode ? 'true' : 'false');
+  $('#bUndo').disabled = !G.hist.length || G.won;
+  $('#bErase').disabled = G.won; $('#bNotes').disabled = G.won; $('#bHint').disabled = G.won;
+}
+function hasLegendCells(t) { return /F\dC\d/.test(t); }
+function renderHint() {
+  var panel = $('#hint'), ctl = $('#controls');
+  if (!H) { panel.hidden = true; ctl.hidden = false; return; }
+  panel.hidden = false; ctl.hidden = true;
+  var tech = $('#hintTech'), text = $('#hintText'), leg = $('#hintLegend'), acts = $('#hintActs');
+  acts.innerHTML = '';
+  var txt, name = '';
+  if (H.kind === 'wrong') {
+    txt = H.phase === 1 ? 'Hay un número equivocado. Fijate en la celda marcada.' : '';
+    acts.appendChild(btn('Cerrar', closeHint));
+    acts.appendChild(btn('Borrar ese número', applyHint, true));
+  } else {
+    var s = H.step;
+    if (H.phase === 1) {
+      txt = s.nudge; if (s.level >= 3) name = s.name;
+      acts.appendChild(btn('Cerrar', closeHint));
+      acts.appendChild(btn('Mostrar jugada', function () { H.phase = 2; render(); }, true));
+    } else {
+      txt = s.explanation; name = s.name;
+      acts.appendChild(btn('Cerrar', closeHint));
+      acts.appendChild(btn('Aplicar', applyHint, true));
+    }
+  }
+  tech.textContent = name ? 'Técnica: ' + name : ''; tech.style.display = name ? '' : 'none';
+  text.textContent = txt;
+  var showLeg = H.kind !== 'wrong' && hasLegendCells(txt);
+  leg.textContent = showLeg ? 'F3C5 significa fila 3, columna 5.' : ''; leg.style.display = showLeg ? '' : 'none';
+}
+function btn(label, fn, pri) { var b = el('button', 'btn' + (pri ? ' pri' : ''), label); b.addEventListener('click', fn); return b; }
+
+/* ---------- Acciones de juego ---------- */
+function pushHist() {
+  G.hist.push({ v: G.vals.slice(), n: G.notes.slice(), e: G.elim.slice() });
+  if (G.hist.length > 300) G.hist.shift();
+}
+function changed() { H = null; render(); save(); }
+// coloca un dígito sin tocar el historial; devuelve si era correcto
+function rawPlace(i, d) {
+  G.vals[i] = d; G.notes[i] = 0; G.last = i; popSet[i] = 1;
+  setTimeout(function () { delete popSet[i]; if (cells[i]) { cells[i].classList.remove('pop'); cells[i]._cls = cells[i]._cls.replace(' pop', ''); } }, 420);
+  var ok = SOL[i] === d;
+  if (ok) {
+    var b = ~(1 << (d - 1)), pe = S.PEERS[i];
+    for (var k = 0; k < pe.length; k++) G.notes[pe[k]] &= b;
+  }
+  return ok;
+}
+function checkWin() {
+  for (var i = 0; i < 81; i++) if (val(i) !== SOL[i]) return false;
+  return true;
+}
+function afterPlace() {
+  if (checkWin()) { G.won = true; G.sel = -1; changed(); celebrate(); } else changed();
+}
+function onDigit(d) {
+  if (!G || G.won || preparing) return;
+  var i = G.sel;
+  if (i < 0 || PUZ[i] || locked(i)) return;
+  if (G.notesMode) {
+    if (G.vals[i]) return;
+    pushHist(); G.notes[i] ^= (1 << (d - 1)); changed(); return;
+  }
+  pushHist();
+  if (G.vals[i] === d) { G.vals[i] = 0; changed(); return; }
+  rawPlace(i, d);
+  afterPlace();
+}
+function locked(i) { return G.vals[i] && G.vals[i] === SOL[i]; }
+function onErase() {
+  if (!G || G.won) return;
+  var i = G.sel;
+  if (i < 0 || PUZ[i] || locked(i)) return;
+  if (G.vals[i]) { pushHist(); G.vals[i] = 0; changed(); }
+  else if (G.notes[i]) { pushHist(); G.notes[i] = 0; changed(); }
+}
+function onUndo() {
+  if (!G || G.won || !G.hist.length) return;
+  var h = G.hist.pop(), cur = G.vals;
+  G.vals = h.v; G.notes = h.n; G.elim = h.e;
+  /* los números correctos quedan fijos: deshacer no los quita */
+  for (var i = 0; i < 81; i++) if (cur[i] && cur[i] === SOL[i] && G.vals[i] !== cur[i]) {
+    G.vals[i] = cur[i]; G.notes[i] = 0;
+    var b = ~(1 << (cur[i] - 1)), pe = S.PEERS[i];
+    for (var k = 0; k < pe.length; k++) G.notes[pe[k]] &= b;
+  }
+  changed();
+}
+function onNotes() { if (!G || G.won) return; G.notesMode = !G.notesMode; render(); save(); }
+function curValues() { var a = []; for (var i = 0; i < 81; i++) a.push(val(i)); return a; }
+function onHint() {
+  if (!G || G.won || preparing) return;
+  if (H) { if (H.kind !== 'wrong' && H.phase === 1) { H.phase = 2; render(); } else closeHint(); return; }
+  var h = S.findHint(curValues(), SOL, G.elim);
+  if (h.kind === 'none') return;
+  H = { kind: h.kind, phase: 1, step: h.step || null, cell: h.cell };
+  if (h.kind === 'wrong') G.sel = h.cell;
+  render();
+}
+function closeHint() { H = null; render(); }
+function applyHint() {
+  if (!H) return;
+  if (H.kind === 'wrong') { var c = H.cell; pushHist(); G.vals[c] = 0; G.sel = c; changed(); return; }
+  var s = H.step;
+  pushHist();
+  if (s.placement) {
+    G.sel = s.placement.cell;
+    rawPlace(s.placement.cell, s.placement.digit);
+    afterPlace(); return;
+  }
+  s.eliminations.forEach(function (e) { G.elim[e.cell] |= e.mask; });
+  var cand = S.computeCandidates(curValues());
+  s.eliminations.forEach(function (e) {
+    if (G.notes[e.cell]) G.notes[e.cell] &= ~e.mask;
+    else if (!val(e.cell)) G.notes[e.cell] = cand[e.cell] & ~G.elim[e.cell];
+  });
+  changed();
+}
+function fillNotes() {
+  if (!G || G.won) return;
+  pushHist();
+  var cand = S.computeCandidates(curValues());
+  for (var i = 0; i < 81; i++) if (!val(i) && !G.notes[i]) G.notes[i] = cand[i] & ~G.elim[i];
+  changed();
+}
+function resetBoard() {
+  G.vals = z81(); G.notes = z81(); G.elim = z81(); G.hist = []; G.sel = -1; G.won = false; waving = false; changed();
+}
+function hasProgress() {
+  if (!G || G.won) return false;
+  for (var i = 0; i < 81; i++) if (G.vals[i] || G.notes[i]) return true;
+  return false;
+}
+
+/* ---------- Victoria ---------- */
+function celebrate() {
+  var last = G.last >= 0 ? G.last : 40;
+  for (var i = 0; i < 81; i++) cells[i].style.setProperty('--d', ((Math.abs(ROW[i] - ROW[last]) + Math.abs(COL[i] - COL[last])) * 60) + 'ms');
+  if (!reduceMotion) { waving = true; render(); }
+  setTimeout(function () { waving = false; for (var i = 0; i < 81; i++) cells[i]._cls = ''; render(); showVictory(); }, reduceMotion ? 150 : 1900);
+}
+function showVictory() {
+  openDialog({
+    title: 'Listo. Bien resuelto.', text: 'Terminaste un sudoku de nivel ' + LV[G.level - 1].name + '.',
+    actions: [{ label: 'Ver tablero' }, { label: 'Nueva partida', pri: true, fn: function () { setTimeout(openNewGame, 0); } }]
+  });
+}
+
+/* ---------- Diálogos ---------- */
+var dlgCloseFn = null;
+function openDialog(o) {
+  closeDialog(true);
+  var ov = $('#overlay'); ov.innerHTML = '';
+  var d = el('div', 'dialog');
+  if (o.title) d.appendChild(el('h2', '', o.title));
+  if (o.text) d.appendChild(el('p', '', o.text));
+  if (o.body) o.body(d);
+  if (o.actions) {
+    var a = el('div', 'dlg-acts');
+    o.actions.forEach(function (x) {
+      var b = el('button', 'btn' + (x.pri ? ' pri' : ''), x.label);
+      b.addEventListener('click', function () { closeDialog(); if (x.fn) x.fn(); });
+      a.appendChild(b);
+    });
+    d.appendChild(a);
+  }
+  ov.appendChild(d);
+  ov.onclick = function (e) { if (e.target === ov) closeDialog(); };
+  ov.classList.add('show');
+  requestAnimationFrame(function () { requestAnimationFrame(function () { ov.classList.add('open'); }); });
+  dlgCloseFn = o.onClose || null;
+}
+function closeDialog(instant) {
+  var ov = $('#overlay');
+  if (!ov.classList.contains('show')) return;
+  ov.classList.remove('open');
+  var fin = function () { ov.classList.remove('show'); ov.innerHTML = ''; };
+  if (instant || reduceMotion) fin(); else { var el0 = ov.firstChild; setTimeout(function () { if (!ov.classList.contains('open')) fin(); }, 300); }
+  dlgCloseFn = null;
+}
+function dialogOpen() { return $('#overlay').classList.contains('show'); }
+function confirmDlg(title, text, okLabel, cancelLabel, onOk) {
+  openDialog({ title: title, text: text, actions: [{ label: cancelLabel || 'Cancelar' }, { label: okLabel, pri: true, fn: onOk }] });
+}
+function openNewGame() {
+  openDialog({
+    title: 'Nueva partida', text: 'Elegí el nivel.',
+    body: function (d) {
+      var list = el('div', 'lvl-list');
+      LV.forEach(function (l) {
+        var b = el('button', 'lvl-item' + (G && G.level === l.id && !G.won ? ' cur' : ''), '<b>' + l.name + '</b><span>' + l.desc + '</span>');
+        b.addEventListener('click', function () {
+          closeDialog();
+          if (hasProgress()) setTimeout(function () { confirmDlg('¿Empezar una partida nueva?', 'Se pierde la actual.', 'Empezar', 'Seguir jugando', function () { startGame(l.id); }); }, 320);
+          else startGame(l.id);
+        });
+        list.appendChild(b);
+      });
+      d.appendChild(list);
+    },
+    actions: [{ label: 'Cancelar' }]
+  });
+}
+function openMenu() {
+  openDialog({
+    title: 'Menú',
+    body: function (d) {
+      d.appendChild(el('div', 'lbl', 'Tema'));
+      var seg = el('div', 'seg');
+      [['light', 'Claro'], ['dark', 'Oscuro'], ['system', 'Sistema']].forEach(function (t) {
+        var b = el('button', '', t[1]); b.setAttribute('aria-pressed', pref.theme === t[0] ? 'true' : 'false');
+        b.addEventListener('click', function () { pref.theme = t[0]; savePref(); applyTheme(); Array.prototype.forEach.call(seg.children, function (x, k) { x.setAttribute('aria-pressed', ['light', 'dark', 'system'][k] === pref.theme ? 'true' : 'false'); }); });
+        seg.appendChild(b);
+      });
+      d.appendChild(seg);
+      var r1 = el('button', 'menu-row', '<b>Rellenar notas</b><span>Anota los candidatos en las celdas que todavía no tienen notas.</span>');
+      r1.addEventListener('click', function () { closeDialog(); fillNotes(); });
+      var r2 = el('button', 'menu-row', '<b>Reiniciar este tablero</b><span>Borra tus números y notas, y vuelve a empezar el mismo.</span>');
+      r2.addEventListener('click', function () { closeDialog(); setTimeout(function () { confirmDlg('¿Reiniciar el tablero?', 'Se borran tus números y notas.', 'Reiniciar', 'Cancelar', resetBoard); }, 320); });
+      var r3 = el('button', 'menu-row', '<b>Nueva partida</b><span>Elegir un nivel y empezar otro tablero.</span>');
+      r3.addEventListener('click', function () { closeDialog(); setTimeout(openNewGame, 320); });
+      d.appendChild(r1); d.appendChild(r2); d.appendChild(r3);
+      d.appendChild(el('p', 'sub', 'En las pistas, F3C5 significa fila 3, columna 5.'));
+    },
+    actions: [{ label: 'Cerrar' }]
+  });
+}
+
+/* ---------- Tema ---------- */
+function applyTheme() {
+  var r = document.documentElement;
+  r.classList.remove('t-light', 't-dark');
+  if (pref.theme === 'light') r.classList.add('t-light');
+  else if (pref.theme === 'dark') r.classList.add('t-dark');
+}
+
+/* ---------- Generación de tableros (Web Worker desde Blob) ---------- */
+var worker = null, workerFailed = false, jobSeq = 0, job = null, mainTimer = null;
+function workerSource() {
+  var src = document.getElementById('engine-src').textContent;
+  var glue = '\nvar __job=0;\nself.onmessage=function(e){var m=e.data;if(m.cmd==="gen"){__job=m.id;run(m.id,m.level);}else if(m.cmd==="cancel"){__job=0;}};\n' +
+    'function run(id,level){var t0=Date.now(),tries=0;(function loop(){if(__job!==id)return;var end=Date.now()+60;while(Date.now()<end){tries++;var r=Sudoku.attempt(level);if(r){self.postMessage({id:id,ok:true,result:r,tries:tries,ms:Date.now()-t0});__job=0;return;}}setTimeout(loop,0);})();}\n';
+  return src + glue;
+}
+function getWorker() {
+  if (worker || workerFailed) return worker;
+  try {
+    var url = URL.createObjectURL(new Blob([workerSource()], { type: 'application/javascript' }));
+    worker = new Worker(url);
+    worker.onmessage = function (e) { var m = e.data; if (job && m.id === job.id) { var j = job; job = null; j.done(m.result); } };
+    worker.onerror = function () { workerFailed = true; try { worker.terminate(); } catch (x) {} worker = null; if (job) { var j = job; job = null; runMain(j); } };
+  } catch (e) { workerFailed = true; worker = null; }
+  return worker;
+}
+function runMain(j) {
+  job = j;
+  (function loop() {
+    if (!job || job.id !== j.id) return;
+    var end = Date.now() + 40;
+    while (Date.now() < end) { var r = S.attempt(j.level); if (r) { job = null; j.done(r); return; } }
+    mainTimer = setTimeout(loop, 0);
+  })();
+}
+// devuelve una promesa con {puzzle, solution, level}; se resuelve en null si se cancela
+function generate(level) {
+  return new Promise(function (resolve) {
+    cancelJob();
+    var j = { id: ++jobSeq, level: level, done: function (r) { resolve(r); }, cancel: function () { resolve(null); } };
+    var w = getWorker();
+    if (w) { job = j; w.postMessage({ cmd: 'gen', id: j.id, level: level }); }
+    else runMain(j);
+  });
+}
+function cancelJob() {
+  if (!job) return;
+  var j = job; job = null;
+  clearTimeout(mainTimer);
+  if (worker) worker.postMessage({ cmd: 'cancel' });
+  j.cancel();
+}
+var pfTimer = null, pfRunning = false;
+function schedulePrefetch(delay) { clearTimeout(pfTimer); pfTimer = setTimeout(runPrefetch, delay === undefined ? 1500 : delay); }
+function runPrefetch() {
+  if (job || preparing || pfRunning) return;
+  var order = [G ? G.level : 2], k;
+  for (k = 1; k <= 5; k++) if (order.indexOf(k) < 0) order.push(k);
+  var L = 0;
+  for (k = 0; k < order.length; k++) if (!pre[order[k]]) { L = order[k]; break; }
+  if (!L) return;
+  pfRunning = true;
+  generate(L).then(function (r) {
+    pfRunning = false;
+    if (r) { pre[L] = { puzzle: r.puzzle, solution: r.solution }; savePre(); schedulePrefetch(500); }
+  });
+}
+function takePre(level) {
+  var p = pre[level];
+  if (p && typeof p.puzzle === 'string' && p.puzzle.length === 81 && typeof p.solution === 'string' && p.solution.length === 81) { delete pre[level]; savePre(); return p; }
+  return null;
+}
+var prepTimer = null;
+function showPrep(on) {
+  preparing = on;
+  clearTimeout(prepTimer);
+  if (on) {
+    prepTimer = setTimeout(function () {
+      if (!preparing) return;
+      $('#prep').classList.add('on'); $('#board').classList.add('dim'); $('#prepCancel').hidden = !G;
+    }, 220);
+  } else { $('#prep').classList.remove('on'); $('#board').classList.remove('dim'); }
+}
+function startGame(level) {
+  var p = takePre(level);
+  if (p) { beginGame(level, p); return; }
+  clearTimeout(pfTimer);
+  showPrep(true);
+  generate(level).then(function (r) {
+    if (!r) return;
+    showPrep(false); beginGame(level, r);
+  });
+}
+function beginGame(level, p) {
+  setGame(newGameData(level, p));
+  for (var i = 0; i < 81; i++) cells[i]._cls = '';
+  render(); save(); schedulePrefetch(1500);
+}
+
+/* ---------- Eventos globales ---------- */
+function bind() {
+  $('#bUndo').addEventListener('click', onUndo);
+  $('#bErase').addEventListener('click', onErase);
+  $('#bNotes').addEventListener('click', onNotes);
+  $('#bHint').addEventListener('click', onHint);
+  $('#btnNew').addEventListener('click', function () { if (!preparing) openNewGame(); });
+  $('#btnMenu').addEventListener('click', openMenu);
+  $('#prepCancel').addEventListener('click', function () { cancelJob(); showPrep(false); schedulePrefetch(1500); });
+  document.addEventListener('keydown', function (e) {
+    if (dialogOpen()) { if (e.key === 'Escape') closeDialog(); return; }
+    if (!G || e.ctrlKey || e.metaKey) { if (G && (e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); onUndo(); } return; }
+    if (e.key >= '1' && e.key <= '9') onDigit(+e.key);
+    else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') onErase();
+    else if (e.key === 'n' || e.key === 'N') onNotes();
+    else if (e.key === 'h' || e.key === 'H') onHint();
+    else if (e.key.indexOf('Arrow') === 0 && !G.won) {
+      var s = G.sel < 0 ? 40 : G.sel, r = ROW[s], c = COL[s];
+      if (e.key === 'ArrowUp') r = Math.max(0, r - 1); if (e.key === 'ArrowDown') r = Math.min(8, r + 1);
+      if (e.key === 'ArrowLeft') c = Math.max(0, c - 1); if (e.key === 'ArrowRight') c = Math.min(8, c + 1);
+      G.sel = r * 9 + c; e.preventDefault(); render(); save();
+    }
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && G) lsSet(K_GAME, JSON.stringify(serialize().game)); });
+  window.addEventListener('pagehide', function () { if (G) lsSet(K_GAME, JSON.stringify(serialize().game)); });
+}
+
+/* ---------- Arranque ---------- */
+var booted = false;
+function start(data) {
+  if (booted) return; booted = true;
+  data = data || {};
+  var p = lsJSON(K_PREF); if (p && p.theme) pref.theme = p.theme;
+  applyTheme();
+  var pp = lsJSON(K_PRE); if (pp && typeof pp === 'object') pre = pp;
+  buildBoard(); pad(); bind();
+  var g = data.game && validGame(data.game) ? data.game : null;
+  if (!g) { var ls = lsJSON(K_GAME); if (validGame(ls)) g = ls; }
+  if (g) {
+    g.hist = Array.isArray(g.hist) ? g.hist.filter(function (h) { return h && validArr(h.v) && validArr(h.n) && validArr(h.e); }) : [];
+    g.notesMode = !!g.notesMode; g.sel = (g.sel >= -1 && g.sel < 81) ? g.sel : -1; g.won = !!g.won; g.last = typeof g.last === 'number' ? g.last : -1;
+    setGame(g); render();
+    schedulePrefetch(2500);
+    if (G.won) setTimeout(showVictory, 400);
+  } else {
+    startGame(2);
+  }
+  try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(function () { return serialize(); }); } catch (e) {}
+}
+window.__sudoku = { gen: generate, startGame: startGame, workerOk: function () { return !!worker && !workerFailed; }, get G() { return G; }, get H() { return H; }, get pre() { return pre; }, select: function (i) { G.sel = i; render(); } };
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
+else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
+})();
+</script>
+<script>if("serviceWorker" in navigator&&location.protocol==="https:"&&!/claude/.test(location.hostname)){try{navigator.serviceWorker.register("sw.js").catch(function(){});}catch(e){}}</script>
+</body>
+</html>
