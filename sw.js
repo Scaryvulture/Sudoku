@@ -1,5 +1,5 @@
 // Guarda la app para que funcione sin internet. Cambiar VERSION en cada actualización.
-const VERSION = 'sudoku-v1';
+const VERSION = 'sudoku-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

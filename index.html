@@ -60,8 +60,10 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 #app{width:100%;max-width:480px;display:flex;flex-direction:column;align-items:center;gap:12px;--bs:max(260px,min(94vw,480px,calc(100vh - 290px)));}
 @supports (height:100dvh){#app{--bs:max(260px,min(94vw,480px,calc(100dvh - 290px)))}}
 header{width:var(--bs);display:flex;align-items:center;justify-content:space-between;padding:2px 2px 0}
-.ttl{display:flex;align-items:baseline;gap:10px}
+.ttl{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:10px;row-gap:2px}
 h1{margin:0;font-size:22px;font-weight:800;letter-spacing:.2px}
+.errs{font-size:13px;font-weight:700;color:var(--ink-soft);white-space:nowrap;transition:color .3s}
+.errs.warn{color:var(--err)}
 .lvl{font-size:14px;font-weight:700;color:var(--ink-soft);background:var(--bg2);padding:2px 10px;border-radius:999px}
 .hbtns{display:flex;gap:6px}
 .ib{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--ink-soft);transition:background-color .25s,color .25s}
@@ -174,7 +176,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <body>
 <div id="app">
   <header>
-    <div class="ttl"><h1>Sudoku</h1><span class="lvl" id="lvl">Medio</span></div>
+    <div class="ttl"><h1>Sudoku</h1><span class="lvl" id="lvl">Medio</span><span class="errs" id="errs">Errores 0/5</span></div>
     <div class="hbtns">
       <button class="ib" id="btnMenu" aria-label="Menú" title="Menú"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <button class="ib" id="btnNew" aria-label="Nueva partida" title="Nueva partida"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -920,6 +922,7 @@ if (typeof module !== 'undefined') module.exports = Sudoku;
 'use strict';
 var S = window.Sudoku;
 var LV = S.LEVELS, ROW = S.ROW, COL = S.COL, BOX = S.BOX, SEES = S.SEES;
+var MAXERR = 5;
 function $(s) { return document.querySelector(s); }
 function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
 var reduceMotion = false;
@@ -945,14 +948,15 @@ function validGame(g) {
     validArr(g.vals) && validArr(g.notes) && validArr(g.elim) && g.level >= 1 && g.level <= 5;
 }
 function setGame(g) {
+  g.errors = g.errors | 0; g.lost = !!g.lost;
   G = g; PUZ = S.parse(g.puzzle); SOL = S.parse(g.solution); H = null; waving = false; popSet = {};
 }
 function newGameData(level, p) {
-  return { level: level, puzzle: p.puzzle, solution: p.solution, vals: z81(), notes: z81(), elim: z81(), hist: [], notesMode: false, sel: -1, won: false, last: -1 };
+  return { level: level, puzzle: p.puzzle, solution: p.solution, vals: z81(), notes: z81(), elim: z81(), hist: [], notesMode: false, sel: -1, won: false, last: -1, errors: 0, lost: false };
 }
 function serialize() {
   if (!G) return {};
-  return { game: { level: G.level, puzzle: G.puzzle, solution: G.solution, vals: G.vals, notes: G.notes, elim: G.elim, hist: G.hist.slice(-80), notesMode: G.notesMode, sel: G.sel, won: G.won, last: G.last } };
+  return { game: { level: G.level, puzzle: G.puzzle, solution: G.solution, vals: G.vals, notes: G.notes, elim: G.elim, hist: G.hist.slice(-80), notesMode: G.notesMode, sel: G.sel, won: G.won, last: G.last, errors: G.errors, lost: G.lost } };
 }
 var saveT = null;
 function save() { clearTimeout(saveT); saveT = setTimeout(function () { if (G) lsSet(K_GAME, JSON.stringify(serialize().game)); }, 150); }
@@ -1051,6 +1055,8 @@ function render() {
   }
   renderPad(); renderHint();
   $('#lvl').textContent = LV[G.level - 1].name;
+  var ec = $('#errs'); ec.textContent = 'Errores ' + G.errors + '/' + MAXERR;
+  ec.className = 'errs' + (G.errors >= 3 ? ' warn' : '');
 }
 function renderPad() {
   var counts = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], i, bs = $('#pad').children;
@@ -1117,7 +1123,7 @@ function afterPlace() {
   if (checkWin()) { G.won = true; G.sel = -1; changed(); celebrate(); } else changed();
 }
 function onDigit(d) {
-  if (!G || G.won || preparing) return;
+  if (!G || G.won || G.lost || preparing) return;
   var i = G.sel;
   if (i < 0 || PUZ[i] || locked(i)) return;
   if (G.notesMode) {
@@ -1126,19 +1132,22 @@ function onDigit(d) {
   }
   pushHist();
   if (G.vals[i] === d) { G.vals[i] = 0; changed(); return; }
-  rawPlace(i, d);
+  if (!rawPlace(i, d)) {
+    G.errors++;
+    if (G.errors >= MAXERR) { G.lost = true; G.sel = -1; changed(); setTimeout(showLost, 450); return; }
+  }
   afterPlace();
 }
 function locked(i) { return G.vals[i] && G.vals[i] === SOL[i]; }
 function onErase() {
-  if (!G || G.won) return;
+  if (!G || G.won || G.lost) return;
   var i = G.sel;
   if (i < 0 || PUZ[i] || locked(i)) return;
   if (G.vals[i]) { pushHist(); G.vals[i] = 0; changed(); }
   else if (G.notes[i]) { pushHist(); G.notes[i] = 0; changed(); }
 }
 function onUndo() {
-  if (!G || G.won || !G.hist.length) return;
+  if (!G || G.won || G.lost || !G.hist.length) return;
   var h = G.hist.pop(), cur = G.vals;
   G.vals = h.v; G.notes = h.n; G.elim = h.e;
   /* los números correctos quedan fijos: deshacer no los quita */
@@ -1149,10 +1158,10 @@ function onUndo() {
   }
   changed();
 }
-function onNotes() { if (!G || G.won) return; G.notesMode = !G.notesMode; render(); save(); }
+function onNotes() { if (!G || G.won || G.lost) return; G.notesMode = !G.notesMode; render(); save(); }
 function curValues() { var a = []; for (var i = 0; i < 81; i++) a.push(val(i)); return a; }
 function onHint() {
-  if (!G || G.won || preparing) return;
+  if (!G || G.won || G.lost || preparing) return;
   if (H) { if (H.kind !== 'wrong' && H.phase === 1) { H.phase = 2; render(); } else closeHint(); return; }
   var h = S.findHint(curValues(), SOL, G.elim);
   if (h.kind === 'none') return;
@@ -1180,17 +1189,18 @@ function applyHint() {
   changed();
 }
 function fillNotes() {
-  if (!G || G.won) return;
+  if (!G || G.won || G.lost) return;
   pushHist();
   var cand = S.computeCandidates(curValues());
   for (var i = 0; i < 81; i++) if (!val(i) && !G.notes[i]) G.notes[i] = cand[i] & ~G.elim[i];
   changed();
 }
 function resetBoard() {
+  G.errors = 0; G.lost = false;
   G.vals = z81(); G.notes = z81(); G.elim = z81(); G.hist = []; G.sel = -1; G.won = false; waving = false; changed();
 }
 function hasProgress() {
-  if (!G || G.won) return false;
+  if (!G || G.won || G.lost) return false;
   for (var i = 0; i < 81; i++) if (G.vals[i] || G.notes[i]) return true;
   return false;
 }
@@ -1201,6 +1211,12 @@ function celebrate() {
   for (var i = 0; i < 81; i++) cells[i].style.setProperty('--d', ((Math.abs(ROW[i] - ROW[last]) + Math.abs(COL[i] - COL[last])) * 60) + 'ms');
   if (!reduceMotion) { waving = true; render(); }
   setTimeout(function () { waving = false; for (var i = 0; i < 81; i++) cells[i]._cls = ''; render(); showVictory(); }, reduceMotion ? 150 : 1900);
+}
+function showLost() {
+  openDialog({
+    title: 'Se terminó la partida', text: 'Llegaste a ' + MAXERR + ' errores. Podés intentar este mismo tablero desde cero o empezar otro.',
+    actions: [{ label: 'Ver tablero' }, { label: 'Reintentar', fn: resetBoard }, { label: 'Nueva partida', pri: true, fn: function () { setTimeout(openNewGame, 0); } }]
+  });
 }
 function showVictory() {
   openDialog({
